@@ -15,7 +15,10 @@ import com.jsworld.android.correspondent.domain.model.WeatherInfo
 import jakarta.inject.Inject
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
+
+private val KST: ZoneId = ZoneId.of("Asia/Seoul")
 
 class WeatherRepositoryImpl @Inject constructor(
     private val kmaWeatherApiService: KmaWeatherApiService
@@ -59,7 +62,8 @@ class WeatherRepositoryImpl @Inject constructor(
     private suspend fun getTodayWeatherInternal(
         region: RegionInfo
     ): WeatherInfo {
-        val now = LocalDateTime.now()
+        // 기기 시간대와 무관하게 항상 한국 표준시(KST) 기준으로 계산한다.
+        val now = LocalDateTime.now(KST)
         val ultraNcstBase = KmaBaseTimeCalculator.getUltraSrtNcstBase(now)
         val villageBase = KmaBaseTimeCalculator.getVilageFcstBase(now)
 
