@@ -39,7 +39,6 @@ data class CommuteRegionWeather(
 
 data class HomeWeatherUiModel(
     val regionName: String,
-    val forecastNotice: String,
     val temperatureText: String,
     val weatherText: String,
     val feelsLikeText: String,
@@ -62,9 +61,6 @@ data class HomeRecommendationUiModel(
     val accessories: List<String>,
 
     val reasons: List<String>,
-    val rainInfo: String?,
-    val windInfo: String?,
-    val dailyRangeInfo: String?,
     val timeBasedNotice: String,
 
     val timeRecommendations: List<TimeOutfitRecommendationUiModel>

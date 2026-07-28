@@ -54,7 +54,6 @@ fun WeatherInfo.toHomeWeatherUiModel(): HomeWeatherUiModel {
 
     return HomeWeatherUiModel(
         regionName = location,
-        forecastNotice = buildForecastNotice(),
         temperatureText = "${currentTemp}°",
         weatherText = weatherCondition.toDisplayName(),
         feelsLikeText = "${feelsLike}°",
@@ -62,19 +61,10 @@ fun WeatherInfo.toHomeWeatherUiModel(): HomeWeatherUiModel {
         morningTempText = morningTemp.toTimeTempText("아침"),
         afternoonTempText = afternoonTemp.toTimeTempText("낮"),
         eveningTempText = eveningTemp.toTimeTempText("저녁"),
-        sourceText = "기상청 단기예보 기준",
+        sourceText = "기상청 단기예보 · ${fetchedAtMillis.toUpdatedTimeText()} 업데이트",
         weatherCondition = weatherCondition,
         characterState = WeatherCharacterStateMapper.map(this)
     )
-}
-
-fun WeatherInfo.buildForecastNotice(): String {
-    val comfort = ComfortIndexCalculator.assess(this)
-    val head = ComfortMessageBuilder.thermalHeadline(comfort.thermalLevel)
-    val topNotice = comfort.factors.firstOrNull()
-        ?.let { ComfortMessageBuilder.notice(it) }
-
-    return if (topNotice != null) "$head. $topNotice" else head
 }
 
 fun WeatherInfo.toHomeRecommendationUiModel(): HomeRecommendationUiModel {
@@ -88,9 +78,6 @@ fun WeatherInfo.toHomeRecommendationUiModel(): HomeRecommendationUiModel {
         outer = recommendOuter(baseTemp),
         accessories = recommendAccessories(),
         reasons = buildReasons(),
-        rainInfo = buildRainInfo(),
-        windInfo = buildWindInfo(),
-        dailyRangeInfo = buildDailyRangeInfo(),
         timeBasedNotice = buildTimeBasedNotice(),
         timeRecommendations = buildTimeRecommendations()
     )
@@ -225,25 +212,6 @@ private fun WeatherInfo.buildReasons(): List<String> {
 
         addAll(buildAccessoryReasons())
     }.distinct()
-}
-
-private fun WeatherInfo.buildRainInfo(): String? {
-    return when (precipitationType) {
-        PrecipitationType.RAIN,
-        PrecipitationType.SHOWER -> "비 소식이 있어요"
-        PrecipitationType.RAIN_SNOW -> "비나 눈이 섞여 내릴 수 있어요"
-        PrecipitationType.SNOW -> "눈이 올 수 있어요"
-        else -> null
-    }
-}
-
-private fun WeatherInfo.buildWindInfo(): String? {
-    return if (windSpeed >= ComfortIndexCalculator.WIND_STRONG) "바람이 강한 편이에요" else null
-}
-
-private fun WeatherInfo.buildDailyRangeInfo(): String? {
-    val range = maxTemp - minTemp
-    return if (range >= ComfortIndexCalculator.DIURNAL_MILD) "일교차가 ${range}°로 큰 편이에요" else null
 }
 
 private fun WeatherInfo.buildTimeBasedNotice(): String {
@@ -489,6 +457,14 @@ private fun List<WeatherForecastInfo>.getRepresentativeTempOrNull(
             first().temp
         }
     }
+}
+
+// 조회 시각(fetchedAtMillis)을 한국 표준시 HH:mm 로 표기.
+private fun Long.toUpdatedTimeText(): String {
+    val time = java.time.Instant.ofEpochMilli(this)
+        .atZone(java.time.ZoneId.of("Asia/Seoul"))
+        .toLocalTime()
+    return "%02d:%02d".format(time.hour, time.minute)
 }
 
 private fun Int?.toTimeTempText(label: String): String {

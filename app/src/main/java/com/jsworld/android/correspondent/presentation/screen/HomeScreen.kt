@@ -394,14 +394,6 @@ private fun HomeSuccessContent(
         }
 
         item {
-            ExtraWeatherInfoCard(
-                rainInfo = recommendation.rainInfo,
-                windInfo = recommendation.windInfo,
-                dailyRangeInfo = recommendation.dailyRangeInfo
-            )
-        }
-
-        item {
             WeatherSourceSection(
                 sourceText = weather.sourceText
             )
@@ -730,12 +722,6 @@ private fun WeatherSummaryCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = weather.forecastNotice,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
-
-            Text(
                 text = weather.temperatureText,
                 style = MaterialTheme.typography.headlineMedium
             )
@@ -1009,49 +995,6 @@ private fun RecommendationReasonCard(
             reasons.forEach { reason ->
                 Text(
                     text = "• $reason",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExtraWeatherInfoCard(
-    rainInfo: String?,
-    windInfo: String?,
-    dailyRangeInfo: String?,
-    modifier: Modifier = Modifier
-) {
-    val items = listOfNotNull(
-        rainInfo?.let { "강수: $it" },
-        windInfo?.let { "바람: $it" },
-        dailyRangeInfo?.let { "일교차: $it" }
-    )
-
-    if (items.isEmpty()) return
-
-    ElevatedCard(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.elevatedCardElevation(
-            defaultElevation = 4.dp
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "추가 날씨 정보",
-                style = MaterialTheme.typography.titleMedium
-            )
-
-            items.forEach { item ->
-                Text(
-                    text = item,
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
