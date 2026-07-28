@@ -14,4 +14,6 @@ object PreferenceKeys {
     val COMMUTE_DEPARTURE_TIME = stringPreferencesKey("commute_departure_time")
     val COMMUTE_ARRIVAL_TIME = stringPreferencesKey("commute_arrival_time")
     val COMMUTE_PAUSED_DATE = stringPreferencesKey("commute_paused_date")
+    val COMMUTE_MORNING_NOTIFY = booleanPreferencesKey("commute_morning_notify")
+    val COMMUTE_EVENING_NOTIFY = booleanPreferencesKey("commute_evening_notify")
 }

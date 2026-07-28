@@ -3,6 +3,8 @@ package com.jsworld.android.correspondent.di
 import com.jsworld.android.correspondent.data.api.KmaWeatherApiService
 import com.jsworld.android.correspondent.data.repository.CommutePreferenceRepositoryImpl
 import com.jsworld.android.correspondent.data.repository.NoticeRepositoryImpl
+import com.jsworld.android.correspondent.data.work.CommuteNotificationSchedulerImpl
+import com.jsworld.android.correspondent.domain.CommuteNotificationScheduler
 import com.jsworld.android.correspondent.domain.repository.CommutePreferenceRepository
 import com.jsworld.android.correspondent.domain.repository.NoticeRepository
 import com.jsworld.android.correspondent.domain.repository.RegionRepository
@@ -46,4 +48,9 @@ abstract class RepositoryModule {
     abstract fun bindCommutePreferenceRepository(
         impl: CommutePreferenceRepositoryImpl
     ): CommutePreferenceRepository
+
+    @Binds
+    abstract fun bindCommuteNotificationScheduler(
+        impl: CommuteNotificationSchedulerImpl
+    ): CommuteNotificationScheduler
 }

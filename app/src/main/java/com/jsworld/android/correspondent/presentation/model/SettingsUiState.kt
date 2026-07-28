@@ -19,6 +19,8 @@ data class SettingsUiState(
     val commuteArrivalRegionName: String = UNSET_REGION,
     val commuteDepartureTime: String = CommuteSettings.DEFAULT_DEPARTURE_TIME,
     val commuteArrivalTime: String = CommuteSettings.DEFAULT_ARRIVAL_TIME,
+    val commuteMorningNotify: Boolean = true,
+    val commuteEveningNotify: Boolean = true,
     val favoriteRegions: List<RegionInfo> = emptyList()
 ) {
     companion object {

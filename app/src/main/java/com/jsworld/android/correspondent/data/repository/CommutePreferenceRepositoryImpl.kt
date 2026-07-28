@@ -24,7 +24,9 @@ class CommutePreferenceRepositoryImpl @Inject constructor(
                     ?: CommuteSettings.DEFAULT_DEPARTURE_TIME,
                 arrivalTime = prefs[PreferenceKeys.COMMUTE_ARRIVAL_TIME]
                     ?: CommuteSettings.DEFAULT_ARRIVAL_TIME,
-                pausedDate = prefs[PreferenceKeys.COMMUTE_PAUSED_DATE].orNull()
+                pausedDate = prefs[PreferenceKeys.COMMUTE_PAUSED_DATE].orNull(),
+                morningNotify = prefs[PreferenceKeys.COMMUTE_MORNING_NOTIFY] ?: true,
+                eveningNotify = prefs[PreferenceKeys.COMMUTE_EVENING_NOTIFY] ?: true
             )
         }
 
@@ -50,6 +52,14 @@ class CommutePreferenceRepositoryImpl @Inject constructor(
 
     override suspend fun setPausedDate(date: String?) {
         dataStore.edit { it[PreferenceKeys.COMMUTE_PAUSED_DATE] = date.orEmpty() }
+    }
+
+    override suspend fun setMorningNotify(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.COMMUTE_MORNING_NOTIFY] = enabled }
+    }
+
+    override suspend fun setEveningNotify(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.COMMUTE_EVENING_NOTIFY] = enabled }
     }
 
     private fun String?.orNull(): String? = this?.ifBlank { null }

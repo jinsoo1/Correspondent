@@ -122,6 +122,8 @@ dependencies {
     implementation("androidx.glance:glance-material:1.1.1")
 
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
+    kapt(libs.androidx.hilt.compiler)
 
     implementation(platform(libs.okhttp.bom))
     implementation(libs.okhttp)

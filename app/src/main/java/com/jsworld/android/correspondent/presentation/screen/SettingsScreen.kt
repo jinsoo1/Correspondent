@@ -56,7 +56,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,8 +95,29 @@ fun SettingsScreen(
     onCommuteArrivalRegionSelected: (String) -> Unit,
     onCommuteDepartureTimeSelected: (String) -> Unit,
     onCommuteArrivalTimeSelected: (String) -> Unit,
+    onCommuteMorningNotifyChange: (Boolean) -> Unit,
+    onCommuteEveningNotifyChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
+    // 출퇴근 모드를 켜는 순간 알림 권한을 요청한다.
+    val onCommuteEnabled: (Boolean) -> Unit = { enabled ->
+        if (enabled &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        onCommuteEnabledChange(enabled)
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize().navigationBarsPadding(),
         topBar = {
@@ -157,11 +184,13 @@ fun SettingsScreen(
             item {
                 CommuteSettingSection(
                     uiState = uiState,
-                    onEnabledChange = onCommuteEnabledChange,
+                    onEnabledChange = onCommuteEnabled,
                     onDepartureRegionSelected = onCommuteDepartureRegionSelected,
                     onArrivalRegionSelected = onCommuteArrivalRegionSelected,
                     onDepartureTimeSelected = onCommuteDepartureTimeSelected,
-                    onArrivalTimeSelected = onCommuteArrivalTimeSelected
+                    onArrivalTimeSelected = onCommuteArrivalTimeSelected,
+                    onMorningNotifyChange = onCommuteMorningNotifyChange,
+                    onEveningNotifyChange = onCommuteEveningNotifyChange
                 )
             }
 
@@ -384,7 +413,9 @@ private fun CommuteSettingSection(
     onDepartureRegionSelected: (String) -> Unit,
     onArrivalRegionSelected: (String) -> Unit,
     onDepartureTimeSelected: (String) -> Unit,
-    onArrivalTimeSelected: (String) -> Unit
+    onArrivalTimeSelected: (String) -> Unit,
+    onMorningNotifyChange: (Boolean) -> Unit,
+    onEveningNotifyChange: (Boolean) -> Unit
 ) {
     val canUseCommute = uiState.favoriteRegions.size >= 2
 
@@ -445,8 +476,46 @@ private fun CommuteSettingSection(
                     time = uiState.commuteArrivalTime,
                     onTimeSelected = onArrivalTimeSelected
                 )
+                Spacer(Modifier.height(8.dp))
+                CommuteToggleRow(
+                    label = "출근 알림",
+                    subtitle = "출근 시간 약 30분 전에 알려드려요",
+                    checked = uiState.commuteMorningNotify,
+                    onCheckedChange = onMorningNotifyChange
+                )
+                Spacer(Modifier.height(8.dp))
+                CommuteToggleRow(
+                    label = "퇴근 알림",
+                    subtitle = "퇴근 시간 약 30분 전에 알려드려요",
+                    checked = uiState.commuteEveningNotify,
+                    onCheckedChange = onEveningNotifyChange
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun CommuteToggleRow(
+    label: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

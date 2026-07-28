@@ -3,6 +3,7 @@ package com.jsworld.android.correspondent.presentation.viewModel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jsworld.android.correspondent.domain.CommuteNotificationScheduler
 import com.jsworld.android.correspondent.domain.KmaApiErrorMapper
 import com.jsworld.android.correspondent.presentation.mapper.toHomeRecommendationUiModel
 import com.jsworld.android.correspondent.presentation.mapper.toHomeWeatherUiModel
@@ -42,7 +43,8 @@ class HomeViewModel @Inject constructor(
     private val applyWeatherSensitivityUseCase: ApplyWeatherSensitivityUseCase,
     private val regionRepository: RegionRepository,
     private val userPreferenceRepository: UserPreferenceRepository,
-    private val commutePreferenceRepository: CommutePreferenceRepository
+    private val commutePreferenceRepository: CommutePreferenceRepository,
+    private val commuteNotificationScheduler: CommuteNotificationScheduler
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -88,6 +90,15 @@ class HomeViewModel @Inject constructor(
 
         // 출퇴근 모드는 즐겨찾기 지역이 2곳 이상일 때만 사용 가능
         val hasEnoughFavorites = favorites.size >= 2
+
+        // 아침 알림 예약/취소 (주말·일시정지 판단은 워커가 실행 시점에 처리)
+        val schedulable = settings.enabled && hasEnoughFavorites &&
+                settings.departureRegionId != null && settings.arrivalRegionId != null
+        if (schedulable) {
+            commuteNotificationScheduler.sync(settings)
+        } else {
+            commuteNotificationScheduler.cancelAll()
+        }
 
         val showDialog = isWeekend && settings.enabled && !pausedToday &&
                 hasEnoughFavorites && weekendPromptHandledDate != today

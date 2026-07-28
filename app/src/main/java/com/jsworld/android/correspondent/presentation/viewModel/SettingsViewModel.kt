@@ -3,6 +3,7 @@ package com.jsworld.android.correspondent.presentation.viewModel
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jsworld.android.correspondent.domain.CommuteNotificationScheduler
 import com.jsworld.android.correspondent.domain.model.CharacterType
 import com.jsworld.android.correspondent.domain.model.RegionInfo
 import com.jsworld.android.correspondent.presentation.model.SettingsUiState
@@ -16,6 +17,7 @@ import jakarta.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -24,6 +26,7 @@ class SettingsViewModel @Inject constructor(
     private val userPreferenceRepository: UserPreferenceRepository,
     private val regionRepository: RegionRepository,
     private val commutePreferenceRepository: CommutePreferenceRepository,
+    private val commuteNotificationScheduler: CommuteNotificationScheduler,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -50,6 +53,8 @@ class SettingsViewModel @Inject constructor(
                 commuteArrivalRegionName = favorites.displayNameOf(commute.arrivalRegionId),
                 commuteDepartureTime = commute.departureTime,
                 commuteArrivalTime = commute.arrivalTime,
+                commuteMorningNotify = commute.morningNotify,
+                commuteEveningNotify = commute.eveningNotify,
                 favoriteRegions = favorites
             )
         }.stateIn(
@@ -70,24 +75,38 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setCommuteEnabled(enabled: Boolean) {
-        viewModelScope.launch { commutePreferenceRepository.setEnabled(enabled) }
+    fun setCommuteEnabled(enabled: Boolean) = updateCommute { setEnabled(enabled) }
+
+    fun setCommuteDepartureRegion(regionId: String) = updateCommute { setDepartureRegionId(regionId) }
+
+    fun setCommuteArrivalRegion(regionId: String) = updateCommute { setArrivalRegionId(regionId) }
+
+    fun setCommuteDepartureTime(time: String) = updateCommute { setDepartureTime(time) }
+
+    fun setCommuteArrivalTime(time: String) = updateCommute { setArrivalTime(time) }
+
+    fun setCommuteMorningNotify(enabled: Boolean) = updateCommute { setMorningNotify(enabled) }
+
+    fun setCommuteEveningNotify(enabled: Boolean) = updateCommute { setEveningNotify(enabled) }
+
+    // 설정 변경 후 알림 예약을 즉시 갱신한다(홈 화면에 의존하지 않음).
+    private fun updateCommute(change: suspend CommutePreferenceRepository.() -> Unit) {
+        viewModelScope.launch {
+            commutePreferenceRepository.change()
+            resyncCommuteNotifications()
+        }
     }
 
-    fun setCommuteDepartureRegion(regionId: String) {
-        viewModelScope.launch { commutePreferenceRepository.setDepartureRegionId(regionId) }
-    }
-
-    fun setCommuteArrivalRegion(regionId: String) {
-        viewModelScope.launch { commutePreferenceRepository.setArrivalRegionId(regionId) }
-    }
-
-    fun setCommuteDepartureTime(time: String) {
-        viewModelScope.launch { commutePreferenceRepository.setDepartureTime(time) }
-    }
-
-    fun setCommuteArrivalTime(time: String) {
-        viewModelScope.launch { commutePreferenceRepository.setArrivalTime(time) }
+    private suspend fun resyncCommuteNotifications() {
+        val settings = commutePreferenceRepository.settings.first()
+        val favorites = regionRepository.observeFavoriteRegions().first()
+        val schedulable = settings.enabled && favorites.size >= 2 &&
+                settings.departureRegionId != null && settings.arrivalRegionId != null
+        if (schedulable) {
+            commuteNotificationScheduler.sync(settings)
+        } else {
+            commuteNotificationScheduler.cancelAll()
+        }
     }
 
     private fun List<RegionInfo>.displayNameOf(regionId: String?): String {
