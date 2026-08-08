@@ -14,6 +14,7 @@ import com.jsworld.android.correspondent.domain.model.WeatherInfo
 import com.jsworld.android.correspondent.domain.model.toDisplayName
 import com.jsworld.android.correspondent.domain.ComfortIndexCalculator
 import com.jsworld.android.correspondent.domain.model.ComfortFactorType
+import com.jsworld.android.correspondent.domain.model.ComfortSeverity
 import com.jsworld.android.correspondent.domain.WeatherCharacterStateMapper
 import com.jsworld.android.correspondent.domain.model.toWeatherCondition
 import java.time.LocalDateTime
@@ -215,10 +216,12 @@ private fun WeatherInfo.buildReasons(): List<String> {
 }
 
 private fun WeatherInfo.buildTimeBasedNotice(): String {
-    val dailyRange = maxTemp - minTemp
+    val hasStrongDiurnal = ComfortIndexCalculator.assess(this).factors.any {
+        it.type == ComfortFactorType.LARGE_DIURNAL && it.severity == ComfortSeverity.STRONG
+    }
 
     return when {
-        dailyRange >= ComfortIndexCalculator.DIURNAL_STRONG -> {
+        hasStrongDiurnal -> {
             "일교차가 커서 외출 시간에 맞춰 옷을 고르는 게 좋아요"
         }
 

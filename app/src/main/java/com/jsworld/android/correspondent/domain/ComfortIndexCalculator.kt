@@ -22,6 +22,7 @@ object ComfortIndexCalculator {
     const val STICKY_MIN_FEELS = 24
     const val DIURNAL_MILD = 8
     const val DIURNAL_STRONG = 12
+    const val DIURNAL_LAYER_BOUNDARY = 20   // 이 경계를 넘나들 때만 일교차(겉옷) 안내
     private const val HOT_GUARD_TEMP = 33
     private const val COLD_GUARD_TEMP = 0
 
@@ -100,8 +101,13 @@ object ComfortIndexCalculator {
                     add(ComfortFactor(ComfortFactorType.STRONG_WIND, ComfortSeverity.MILD))
             }
 
+            // 일교차 안내는 하루가 '겉옷 필요 경계'를 넘나들 때만 의미가 있다.
+            // (한여름 24~36°, 한겨울 -10~2° 처럼 경계를 안 넘으면 겉옷 안내는 짐만 된다)
             val range = weather.maxTemp - weather.minTemp
+            val crossesLayerBoundary =
+                weather.minTemp < DIURNAL_LAYER_BOUNDARY && weather.maxTemp >= DIURNAL_LAYER_BOUNDARY
             when {
+                !crossesLayerBoundary -> Unit
                 range >= DIURNAL_STRONG ->
                     add(ComfortFactor(ComfortFactorType.LARGE_DIURNAL, ComfortSeverity.STRONG, range))
                 range >= DIURNAL_MILD ->
