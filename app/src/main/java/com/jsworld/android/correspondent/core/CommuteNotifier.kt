@@ -25,8 +25,10 @@ class CommuteNotifier @Inject constructor(
                 Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED
         ) {
+            android.util.Log.w("CommuteNotify", "notify skipped: permission not granted")
             return
         }
+        android.util.Log.d("CommuteNotify", "posting notification: $title")
 
         ensureChannel()
 
@@ -52,6 +54,17 @@ class CommuteNotifier @Inject constructor(
             .build()
 
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+    }
+
+    // expedited 작업이 구형 기기에서 포그라운드로 돌 때 표시되는 진행 알림.
+    fun buildWorkingNotification(): android.app.Notification {
+        ensureChannel()
+        return NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_app_icon)
+            .setContentTitle("출퇴근 날씨 확인 중")
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(true)
+            .build()
     }
 
     private fun ensureChannel() {

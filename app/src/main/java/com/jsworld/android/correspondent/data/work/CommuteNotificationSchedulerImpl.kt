@@ -1,32 +1,33 @@
 package com.jsworld.android.correspondent.data.work
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
-import androidx.work.Constraints
-import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.workDataOf
+import android.content.Intent
+import android.util.Log
 import com.jsworld.android.correspondent.domain.CommuteNotificationScheduler
 import com.jsworld.android.correspondent.domain.model.CommuteSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.time.Duration
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
+/**
+ * WorkManager 지연 작업은 제조사 절전 정책·앱 대기 버킷에 의해 수 시간 밀리거나
+ * 앱을 열 때까지 보류될 수 있어, 발화 시점은 AlarmManager(setAndAllowWhileIdle)로 잡고
+ * 실제 작업은 알람 수신 시 즉시 워커로 실행한다.
+ */
 class CommuteNotificationSchedulerImpl @Inject constructor(
     @ApplicationContext private val context: Context
 ) : CommuteNotificationScheduler {
 
     override fun sync(settings: CommuteSettings) {
-        reconcile(
+        arm(
             type = CommuteWeatherWorker.TYPE_MORNING,
             active = settings.enabled && settings.morningNotify,
             time = settings.departureTime
         )
-        reconcile(
+        arm(
             type = CommuteWeatherWorker.TYPE_EVENING,
             active = settings.enabled && settings.eveningNotify,
             time = settings.arrivalTime
@@ -34,37 +35,41 @@ class CommuteNotificationSchedulerImpl @Inject constructor(
     }
 
     override fun cancelAll() {
-        val workManager = WorkManager.getInstance(context)
-        workManager.cancelUniqueWork(uniqueName(CommuteWeatherWorker.TYPE_MORNING))
-        workManager.cancelUniqueWork(uniqueName(CommuteWeatherWorker.TYPE_EVENING))
+        alarmManager().cancel(pendingIntent(CommuteWeatherWorker.TYPE_MORNING))
+        alarmManager().cancel(pendingIntent(CommuteWeatherWorker.TYPE_EVENING))
     }
 
-    private fun reconcile(type: String, active: Boolean, time: String) {
-        val workManager = WorkManager.getInstance(context)
-        val name = uniqueName(type)
-
+    private fun arm(type: String, active: Boolean, time: String) {
+        val pi = pendingIntent(type)
         if (!active) {
-            workManager.cancelUniqueWork(name)
+            alarmManager().cancel(pi)
             return
         }
 
-        val request = OneTimeWorkRequestBuilder<CommuteWeatherWorker>()
-            .setInitialDelay(minutesUntilNextTrigger(time), TimeUnit.MINUTES)
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
-                    .build()
-            )
-            .setInputData(workDataOf(CommuteWeatherWorker.KEY_TYPE to type))
-            .build()
-
-        workManager.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request)
+        val triggerAt = nextTriggerMillis(time)
+        // Doze 에서도 발화가 허용되는 비정확 알람(권한 불필요).
+        alarmManager().setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+        Log.d(TAG, "alarm armed type=$type at=${ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(triggerAt), KST)}")
     }
 
-    private fun uniqueName(type: String): String = "commute_weather_$type"
+    private fun alarmManager(): AlarmManager =
+        context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
-    // 지정 시각 NOTIFY_BEFORE_MINUTES 분 전(다음 발생)까지 남은 분.
-    private fun minutesUntilNextTrigger(time: String): Long {
+    private fun pendingIntent(type: String): PendingIntent {
+        val intent = Intent(context, CommuteAlarmReceiver::class.java)
+            .setAction("com.jsworld.android.correspondent.COMMUTE_ALARM_$type")
+            .putExtra(CommuteWeatherWorker.KEY_TYPE, type)
+        val requestCode = if (type == CommuteWeatherWorker.TYPE_EVENING) 1 else 0
+        return PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+    }
+
+    // 지정 시각 NOTIFY_BEFORE_MINUTES 분 전(다음 발생)의 epoch millis.
+    private fun nextTriggerMillis(time: String): Long {
         val parts = time.split(":")
         val h = parts.getOrNull(0)?.toIntOrNull() ?: 8
         val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
@@ -77,11 +82,12 @@ class CommuteNotificationSchedulerImpl @Inject constructor(
         if (!target.isAfter(now)) {
             target = target.plusDays(1)
         }
-        return Duration.between(now, target).toMinutes().coerceAtLeast(1)
+        return target.toInstant().toEpochMilli()
     }
 
     companion object {
         private const val NOTIFY_BEFORE_MINUTES = 30
+        private const val TAG = "CommuteNotify"
         private val KST: ZoneId = ZoneId.of("Asia/Seoul")
     }
 }
