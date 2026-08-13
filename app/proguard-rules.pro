@@ -18,6 +18,21 @@
 # HiltWorker 사용 시
 -keep class androidx.hilt.work.** { *; }
 
+# @HiltWorker 의 주입 배관(모듈·AssistedFactory·집계 클래스)이 R8 에 제거되면
+# 릴리스에서 HiltWorkerFactory 가 워커를 찾지 못해 작업이 실패한다.
+-keep class **_HiltModule { *; }
+-keep class **_HiltModules { *; }
+-keep class **_HiltModules$* { *; }
+-keep class **_AssistedFactory { *; }
+-keep class **_AssistedFactory_Impl { *; }
+-keep class hilt_aggregated_deps.** { *; }
+-keep class * implements androidx.hilt.work.WorkerAssistedFactory { *; }
+
+# WorkManager 커스텀 초기화(Configuration.Provider) 경로 유지
+-keep class * implements androidx.work.Configuration$Provider {
+    public androidx.work.Configuration getWorkManagerConfiguration();
+}
+
 # -----------------------------------------
 # Glance AppWidget
 # -----------------------------------------
