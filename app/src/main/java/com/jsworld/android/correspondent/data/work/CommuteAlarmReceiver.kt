@@ -12,10 +12,26 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import com.jsworld.android.correspondent.domain.CommuteNotificationScheduler
+import com.jsworld.android.correspondent.domain.repository.CommutePreferenceRepository
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
+import javax.inject.Inject
 
-// 알람 발화 시점에 워커를 즉시 실행한다. 다음 날 알람 재장전은 워커가 담당.
+// 알람 발화 시점에 워커를 실행하고, 다음 알람을 여기서 다시 장전한다.
+// 재장전을 워커에 맡기면 워커가 실패했을 때 알림 체인이 영구히 끊기므로 수신기가 책임진다.
+@AndroidEntryPoint
 class CommuteAlarmReceiver : BroadcastReceiver() {
+
+    @Inject
+    lateinit var commutePreferenceRepository: CommutePreferenceRepository
+
+    @Inject
+    lateinit var scheduler: CommuteNotificationScheduler
 
     override fun onReceive(context: Context, intent: Intent) {
         val type = intent.getStringExtra(CommuteWeatherWorker.KEY_TYPE)
@@ -23,6 +39,11 @@ class CommuteAlarmReceiver : BroadcastReceiver() {
 
         Log.d(TAG, "alarm fired type=$type")
 
+        enqueueWork(context, type)
+        rearmNextAlarm()
+    }
+
+    private fun enqueueWork(context: Context, type: String) {
         val request = OneTimeWorkRequestBuilder<CommuteWeatherWorker>()
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .setConstraints(
@@ -39,6 +60,22 @@ class CommuteAlarmReceiver : BroadcastReceiver() {
             ExistingWorkPolicy.REPLACE,
             request
         )
+    }
+
+    private fun rearmNextAlarm() {
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.Default).launch {
+            try {
+                val settings = commutePreferenceRepository.settings.first()
+                if (settings.enabled) {
+                    scheduler.sync(settings)
+                }
+            } catch (throwable: Throwable) {
+                Log.e(TAG, "re-arm failed", throwable)
+            } finally {
+                pendingResult.finish()
+            }
+        }
     }
 
     companion object {

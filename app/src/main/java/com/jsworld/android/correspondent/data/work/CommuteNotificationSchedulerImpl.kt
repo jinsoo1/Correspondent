@@ -79,7 +79,8 @@ class CommuteNotificationSchedulerImpl @Inject constructor(
         var target = now.toLocalDate()
             .atTime(notifyMinuteOfDay / 60, notifyMinuteOfDay % 60)
             .atZone(KST)
-        if (!target.isAfter(now)) {
+        // 발화 직후 재장전할 때 같은 날로 다시 잡히지 않도록 최소 여유를 둔다.
+        if (target.toInstant().toEpochMilli() <= now.toInstant().toEpochMilli() + MIN_LEAD_MILLIS) {
             target = target.plusDays(1)
         }
         return target.toInstant().toEpochMilli()
@@ -87,6 +88,7 @@ class CommuteNotificationSchedulerImpl @Inject constructor(
 
     companion object {
         private const val NOTIFY_BEFORE_MINUTES = 30
+        private const val MIN_LEAD_MILLIS = 60_000L
         private const val TAG = "CommuteNotify"
         private val KST: ZoneId = ZoneId.of("Asia/Seoul")
     }
