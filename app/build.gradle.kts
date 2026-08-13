@@ -23,8 +23,8 @@ android {
         applicationId = "com.jsworld.android.correspondent"
         minSdk = 28
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.4.0"
+        versionCode = 7
+        versionName = "1.4.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -38,6 +38,20 @@ android {
         )
     }
 
+    // 서명 정보는 local.properties(git 제외)에서 읽는다. 값이 없으면 서명 없이 빌드된다.
+    val releaseStoreFilePath = localProperties.getProperty("RELEASE_STORE_FILE")
+
+    signingConfigs {
+        if (!releaseStoreFilePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = rootProject.file(releaseStoreFilePath)
+                storePassword = localProperties.getProperty("RELEASE_STORE_PASSWORD")
+                keyAlias = localProperties.getProperty("RELEASE_KEY_ALIAS")
+                keyPassword = localProperties.getProperty("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -47,6 +61,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.findByName("release")
 
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
