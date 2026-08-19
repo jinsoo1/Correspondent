@@ -15,6 +15,10 @@
 -keep class * extends androidx.work.Worker { *; }
 -keep class * extends androidx.work.CoroutineWorker { *; }
 
+# WorkManager 가 작업 실행 시 리플렉션으로 생성하는 InputMerger.
+# R8 full mode 에서 기본 생성자가 제거되면 모든 작업이 실행 전에 실패한다.
+-keep class * extends androidx.work.InputMerger { <init>(); }
+
 # HiltWorker 사용 시
 -keep class androidx.hilt.work.** { *; }
 
