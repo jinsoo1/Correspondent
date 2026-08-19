@@ -9,6 +9,8 @@ import com.jsworld.android.correspondent.domain.repository.CommutePreferenceRepo
 import jakarta.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 class CommutePreferenceRepositoryImpl @Inject constructor(
     private val dataStore: DataStore<Preferences>
@@ -26,7 +28,8 @@ class CommutePreferenceRepositoryImpl @Inject constructor(
                     ?: CommuteSettings.DEFAULT_ARRIVAL_TIME,
                 pausedDate = prefs[PreferenceKeys.COMMUTE_PAUSED_DATE].orNull(),
                 morningNotify = prefs[PreferenceKeys.COMMUTE_MORNING_NOTIFY] ?: true,
-                eveningNotify = prefs[PreferenceKeys.COMMUTE_EVENING_NOTIFY] ?: true
+                eveningNotify = prefs[PreferenceKeys.COMMUTE_EVENING_NOTIFY] ?: true,
+                lastAttempt = prefs[PreferenceKeys.COMMUTE_LAST_ATTEMPT].orNull()
             )
         }
 
@@ -62,5 +65,17 @@ class CommutePreferenceRepositoryImpl @Inject constructor(
         dataStore.edit { it[PreferenceKeys.COMMUTE_EVENING_NOTIFY] = enabled }
     }
 
+    override suspend fun recordAttempt(stage: String) {
+        val now = ZonedDateTime.now(KST)
+        val stamp = "%02d-%02d %02d:%02d".format(
+            now.monthValue, now.dayOfMonth, now.hour, now.minute
+        )
+        dataStore.edit { it[PreferenceKeys.COMMUTE_LAST_ATTEMPT] = "$stamp · $stage" }
+    }
+
     private fun String?.orNull(): String? = this?.ifBlank { null }
+
+    private companion object {
+        val KST: ZoneId = ZoneId.of("Asia/Seoul")
+    }
 }

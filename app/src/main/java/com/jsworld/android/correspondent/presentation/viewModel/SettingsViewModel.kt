@@ -55,6 +55,7 @@ class SettingsViewModel @Inject constructor(
                 commuteArrivalTime = commute.arrivalTime,
                 commuteMorningNotify = commute.morningNotify,
                 commuteEveningNotify = commute.eveningNotify,
+                commuteLastAttempt = commute.lastAttempt,
                 favoriteRegions = favorites
             )
         }.stateIn(

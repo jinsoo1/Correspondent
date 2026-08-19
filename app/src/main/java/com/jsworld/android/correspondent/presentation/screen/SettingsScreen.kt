@@ -490,6 +490,15 @@ private fun CommuteSettingSection(
                     checked = uiState.commuteEveningNotify,
                     onCheckedChange = onEveningNotifyChange
                 )
+
+                uiState.commuteLastAttempt?.let { lastAttempt ->
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "마지막 알림 시도: $lastAttempt",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

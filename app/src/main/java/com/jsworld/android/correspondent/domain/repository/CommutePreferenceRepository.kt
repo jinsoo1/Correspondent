@@ -14,4 +14,7 @@ interface CommutePreferenceRepository {
     suspend fun setPausedDate(date: String?)
     suspend fun setMorningNotify(enabled: Boolean)
     suspend fun setEveningNotify(enabled: Boolean)
+
+    /** 알림 처리 단계를 시각과 함께 기록한다(진단용). */
+    suspend fun recordAttempt(stage: String)
 }

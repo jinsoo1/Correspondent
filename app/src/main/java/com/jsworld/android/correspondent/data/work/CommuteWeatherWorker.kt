@@ -46,8 +46,13 @@ class CommuteWeatherWorker @AssistedInject constructor(
 
         if (!settings.enabled) return Result.success()
 
+        commutePreferenceRepository.recordAttempt("작업 시작($type)")
+
         val attempt = runCatching { notifyIfReady(settings, type) }
-        attempt.exceptionOrNull()?.let { Log.e(TAG, "notifyIfReady failed", it) }
+        attempt.exceptionOrNull()?.let {
+            Log.e(TAG, "notifyIfReady failed", it)
+            commutePreferenceRepository.recordAttempt("실패: ${it.javaClass.simpleName}")
+        }
 
         // 네트워크 일시 오류 등은 잠시 후 재시도(백오프). 재시도 한도를 넘으면 다음 날로 넘어간다.
         if (attempt.isFailure && runAttemptCount < MAX_RETRIES) {
@@ -68,23 +73,27 @@ class CommuteWeatherWorker @AssistedInject constructor(
 
         // 주말·일시정지된 날은 알림하지 않는다.
         if (today.dayOfWeek == DayOfWeek.SATURDAY || today.dayOfWeek == DayOfWeek.SUNDAY) {
-            Log.d(TAG, "skip: weekend"); return
+            Log.d(TAG, "skip: weekend")
+            commutePreferenceRepository.recordAttempt("건너뜀: 주말"); return
         }
         if (settings.pausedDate == today.toString()) {
-            Log.d(TAG, "skip: pausedDate=$today"); return
+            Log.d(TAG, "skip: pausedDate=$today")
+            commutePreferenceRepository.recordAttempt("건너뜀: 오늘 일시정지"); return
         }
 
         // 타입별 on/off 확인
         val active = if (type == TYPE_EVENING) settings.eveningNotify else settings.morningNotify
         if (!active) {
-            Log.d(TAG, "skip: $type notify off"); return
+            Log.d(TAG, "skip: $type notify off")
+            commutePreferenceRepository.recordAttempt("건너뜀: 알림 꺼짐"); return
         }
 
         val favorites = regionRepository.observeFavoriteRegions().first()
         val depId = settings.departureRegionId
         val arrId = settings.arrivalRegionId
         if (favorites.size < 2 || depId == null || arrId == null) {
-            Log.d(TAG, "skip: favorites=${favorites.size} dep=$depId arr=$arrId"); return
+            Log.d(TAG, "skip: favorites=${favorites.size} dep=$depId arr=$arrId")
+            commutePreferenceRepository.recordAttempt("건너뜀: 지역 설정 부족"); return
         }
 
         val homeRegion = regionRepository.getRegionById(depId)
@@ -112,6 +121,7 @@ class CommuteWeatherWorker @AssistedInject constructor(
                 text = buildMorningText(homeWeather, workWeather)
             )
         }
+        commutePreferenceRepository.recordAttempt("알림 발송 완료")
     }
 
     // 출근: 집(지금) + 회사(낮)

@@ -9,7 +9,8 @@ data class CommuteSettings(
     val arrivalTime: String = DEFAULT_ARRIVAL_TIME,      // 퇴근 시각
     val pausedDate: String? = null,          // 주말 '오늘만 끄기' 적용 날짜(yyyy-MM-dd)
     val morningNotify: Boolean = true,       // 출근 알림
-    val eveningNotify: Boolean = true        // 퇴근 알림
+    val eveningNotify: Boolean = true,       // 퇴근 알림
+    val lastAttempt: String? = null          // 마지막 알림 시도 기록(진단용)
 ) {
     companion object {
         const val DEFAULT_DEPARTURE_TIME = "08:00"

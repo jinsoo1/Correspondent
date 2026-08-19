@@ -66,6 +66,7 @@ class CommuteAlarmReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
+                commutePreferenceRepository.recordAttempt("알람 수신")
                 val settings = commutePreferenceRepository.settings.first()
                 if (settings.enabled) {
                     scheduler.sync(settings)
