@@ -28,6 +28,7 @@ fun SettingsRoute(
         onCommuteArrivalRegionSelected = viewModel::setCommuteArrivalRegion,
         onCommuteDepartureTimeSelected = viewModel::setCommuteDepartureTime,
         onCommuteArrivalTimeSelected = viewModel::setCommuteArrivalTime,
+        onCommuteDurationSelected = viewModel::setCommuteDurationMinutes,
         onCommuteMorningNotifyChange = viewModel::setCommuteMorningNotify,
         onCommuteEveningNotifyChange = viewModel::setCommuteEveningNotify
     )

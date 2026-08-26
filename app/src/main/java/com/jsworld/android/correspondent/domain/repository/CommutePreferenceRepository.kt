@@ -11,6 +11,7 @@ interface CommutePreferenceRepository {
     suspend fun setArrivalRegionId(regionId: String?)
     suspend fun setDepartureTime(time: String)
     suspend fun setArrivalTime(time: String)
+    suspend fun setDurationMinutes(minutes: Int?)
     suspend fun setPausedDate(date: String?)
     suspend fun setMorningNotify(enabled: Boolean)
     suspend fun setEveningNotify(enabled: Boolean)

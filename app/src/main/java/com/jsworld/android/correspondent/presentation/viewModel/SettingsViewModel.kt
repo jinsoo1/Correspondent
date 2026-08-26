@@ -53,6 +53,7 @@ class SettingsViewModel @Inject constructor(
                 commuteArrivalRegionName = favorites.displayNameOf(commute.arrivalRegionId),
                 commuteDepartureTime = commute.departureTime,
                 commuteArrivalTime = commute.arrivalTime,
+                commuteDurationMinutes = commute.durationMinutes,
                 commuteMorningNotify = commute.morningNotify,
                 commuteEveningNotify = commute.eveningNotify,
                 commuteLastAttempt = commute.lastAttempt,
@@ -85,6 +86,8 @@ class SettingsViewModel @Inject constructor(
     fun setCommuteDepartureTime(time: String) = updateCommute { setDepartureTime(time) }
 
     fun setCommuteArrivalTime(time: String) = updateCommute { setArrivalTime(time) }
+
+    fun setCommuteDurationMinutes(minutes: Int?) = updateCommute { setDurationMinutes(minutes) }
 
     fun setCommuteMorningNotify(enabled: Boolean) = updateCommute { setMorningNotify(enabled) }
 

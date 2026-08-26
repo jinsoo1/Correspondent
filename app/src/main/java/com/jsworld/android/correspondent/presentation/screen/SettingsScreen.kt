@@ -95,6 +95,7 @@ fun SettingsScreen(
     onCommuteArrivalRegionSelected: (String) -> Unit,
     onCommuteDepartureTimeSelected: (String) -> Unit,
     onCommuteArrivalTimeSelected: (String) -> Unit,
+    onCommuteDurationSelected: (Int?) -> Unit,
     onCommuteMorningNotifyChange: (Boolean) -> Unit,
     onCommuteEveningNotifyChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -189,6 +190,7 @@ fun SettingsScreen(
                     onArrivalRegionSelected = onCommuteArrivalRegionSelected,
                     onDepartureTimeSelected = onCommuteDepartureTimeSelected,
                     onArrivalTimeSelected = onCommuteArrivalTimeSelected,
+                    onDurationSelected = onCommuteDurationSelected,
                     onMorningNotifyChange = onCommuteMorningNotifyChange,
                     onEveningNotifyChange = onCommuteEveningNotifyChange
                 )
@@ -414,6 +416,7 @@ private fun CommuteSettingSection(
     onArrivalRegionSelected: (String) -> Unit,
     onDepartureTimeSelected: (String) -> Unit,
     onArrivalTimeSelected: (String) -> Unit,
+    onDurationSelected: (Int?) -> Unit,
     onMorningNotifyChange: (Boolean) -> Unit,
     onEveningNotifyChange: (Boolean) -> Unit
 ) {
@@ -475,6 +478,11 @@ private fun CommuteSettingSection(
                     label = "퇴근 시각",
                     time = uiState.commuteArrivalTime,
                     onTimeSelected = onArrivalTimeSelected
+                )
+                Spacer(Modifier.height(8.dp))
+                DurationField(
+                    minutes = uiState.commuteDurationMinutes,
+                    onSelected = onDurationSelected
                 )
                 Spacer(Modifier.height(8.dp))
                 CommuteToggleRow(
@@ -591,6 +599,82 @@ private fun TimeField(
             onDismiss = { showDialog = false }
         )
     }
+}
+
+@Composable
+private fun DurationField(
+    minutes: Int?,
+    onSelected: (Int?) -> Unit
+) {
+    var showDialog by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("출퇴근 소요 시간", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = "설정하면 도착 시간대 비·눈 예보까지 판단해 알려드려요",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        OutlinedButton(onClick = { showDialog = true }) {
+            Text(minutes?.let { "${it}분" } ?: "미설정")
+        }
+    }
+    if (showDialog) {
+        DurationPickerDialog(
+            initialMinutes = minutes,
+            onConfirm = {
+                onSelected(it)
+                showDialog = false
+            },
+            onDismiss = { showDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun DurationPickerDialog(
+    initialMinutes: Int?,
+    onConfirm: (Int?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var minutes by remember { mutableStateOf(initialMinutes ?: 30) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("소요 시간 선택") },
+        text = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NumberDropdown(
+                    value = minutes,
+                    options = (1..12).map { it * 10 },
+                    suffix = "분",
+                    onSelect = { minutes = it }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(minutes) }) {
+                Text("확인")
+            }
+        },
+        dismissButton = {
+            Row {
+                if (initialMinutes != null) {
+                    TextButton(onClick = { onConfirm(null) }) { Text("설정 안 함") }
+                }
+                TextButton(onClick = onDismiss) { Text("취소") }
+            }
+        }
+    )
 }
 
 @Composable

@@ -26,6 +26,7 @@ class CommutePreferenceRepositoryImpl @Inject constructor(
                     ?: CommuteSettings.DEFAULT_DEPARTURE_TIME,
                 arrivalTime = prefs[PreferenceKeys.COMMUTE_ARRIVAL_TIME]
                     ?: CommuteSettings.DEFAULT_ARRIVAL_TIME,
+                durationMinutes = prefs[PreferenceKeys.COMMUTE_DURATION_MINUTES],
                 pausedDate = prefs[PreferenceKeys.COMMUTE_PAUSED_DATE].orNull(),
                 morningNotify = prefs[PreferenceKeys.COMMUTE_MORNING_NOTIFY] ?: true,
                 eveningNotify = prefs[PreferenceKeys.COMMUTE_EVENING_NOTIFY] ?: true,
@@ -51,6 +52,14 @@ class CommutePreferenceRepositoryImpl @Inject constructor(
 
     override suspend fun setArrivalTime(time: String) {
         dataStore.edit { it[PreferenceKeys.COMMUTE_ARRIVAL_TIME] = time }
+    }
+
+    // Int 키는 빈 문자열 같은 표식이 없으므로 null이면 키를 지운다.
+    override suspend fun setDurationMinutes(minutes: Int?) {
+        dataStore.edit {
+            if (minutes == null) it.remove(PreferenceKeys.COMMUTE_DURATION_MINUTES)
+            else it[PreferenceKeys.COMMUTE_DURATION_MINUTES] = minutes
+        }
     }
 
     override suspend fun setPausedDate(date: String?) {
