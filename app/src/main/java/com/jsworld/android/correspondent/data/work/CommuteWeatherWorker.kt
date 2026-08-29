@@ -118,43 +118,89 @@ class CommuteWeatherWorker @AssistedInject constructor(
         )
         Log.d(TAG, "weather ok home=${homeWeather.currentTemp} work=${workWeather.currentTemp}, notifying")
 
-        if (type == TYPE_EVENING) {
-            notifier.notify(
-                title = "🌆 오늘 퇴근길 날씨",
-                text = buildEveningText(homeWeather, workWeather, start, settings.durationMinutes)
-            )
+        val message = if (type == TYPE_EVENING) {
+            buildEveningMessage(homeWeather, workWeather, start, settings.durationMinutes)
         } else {
-            notifier.notify(
-                title = "🌅 오늘 출근길 날씨",
-                text = buildMorningText(homeWeather, workWeather, start, settings.durationMinutes)
-            )
+            buildMorningMessage(homeWeather, workWeather, start, settings.durationMinutes)
         }
+        notifier.notify(
+            title = if (type == TYPE_EVENING) "🏠 오늘 퇴근길 날씨" else "🏢 오늘 출근길 날씨",
+            collapsed = message.collapsed,
+            expanded = message.expanded
+        )
         commutePreferenceRepository.recordAttempt("알림 발송 완료")
     }
 
-    // 출근: 집(지금) + 회사(낮). 소요 시간이 설정돼 있으면 회사 도착 시점 예보까지 판단한다.
-    private fun buildMorningText(
+    /**
+     * 알림 본문. 접힌 상태는 한 줄만 보이므로 챙길 것과 기온 요약만 담고,
+     * 펼친 상태는 줄을 나눠 라벨과 값을 구분한다.
+     */
+    private data class CommuteMessage(val collapsed: String, val expanded: String)
+
+    // 출근: 집(지금) → 회사(도착 무렵). 낮 최고기온은 함께 남긴다.
+    // 겹쳐 입기 안내가 "낮엔 오른다"를 전제로 하기 때문이다.
+    private fun buildMorningMessage(
         home: WeatherInfo,
         work: WeatherInfo,
         start: LocalDateTime?,
         durationMinutes: Int?
-    ): String {
+    ): CommuteMessage {
         val arrival = arrivalForecast(work, start, durationMinutes)
-        val base = "집 지금 ${home.currentTemp}°(체감 ${home.adjustedTemp}°) · 회사 낮 ${work.maxTemp}°"
-        return "${precipPrefix(home, work, arrival)}$base · ${outfitHint(home, work.maxTemp, start)}"
+        val precip = precipLine(home, work, arrival, destination = "회사")
+        val outfit = outfitHint(home, work.maxTemp, start)
+
+        val arrivalPart = arrival?.let { "도착 무렵 회사: ${it.temp}° (낮 최고 ${work.maxTemp}°)" }
+            ?: "회사 낮 최고: ${work.maxTemp}°"
+
+        return CommuteMessage(
+            collapsed = collapsedLine(precip, "집 ${home.currentTemp}°", arrival?.let { "회사 ${it.temp}°" }, outfit),
+            expanded = listOfNotNull(
+                precip?.line,
+                "지금 집: ${home.currentTemp}° (체감 ${home.adjustedTemp}°)",
+                arrivalPart,
+                outfit
+            ).joinToString("\n")
+        )
     }
 
-    // 퇴근: 회사(지금) + 집(도착 무렵). 소요 시간이 설정돼 있으면 집 도착 시점 예보까지 판단한다.
-    private fun buildEveningText(
+    // 퇴근: 회사(지금) → 집(도착 무렵).
+    private fun buildEveningMessage(
         home: WeatherInfo,
         work: WeatherInfo,
         start: LocalDateTime?,
         durationMinutes: Int?
-    ): String {
+    ): CommuteMessage {
         val arrival = arrivalForecast(home, start, durationMinutes)
-        val homePart = arrival?.let { "집 도착 무렵 ${it.temp}°" } ?: "집 ${home.currentTemp}°"
-        val base = "회사 지금 ${work.currentTemp}°(체감 ${work.adjustedTemp}°) · $homePart"
-        return "${precipPrefix(home, work, arrival)}$base · ${outfitHint(work)}"
+        val precip = precipLine(home, work, arrival, destination = "집")
+        val outfit = outfitHint(work)
+
+        val arrivalPart = arrival?.let { "도착 무렵 집: ${it.temp}°" }
+            ?: "지금 집: ${home.currentTemp}°"
+
+        return CommuteMessage(
+            collapsed = collapsedLine(precip, "회사 ${work.currentTemp}°", arrival?.let { "집 ${it.temp}°" }, outfit),
+            expanded = listOfNotNull(
+                precip?.line,
+                "지금 회사: ${work.currentTemp}° (체감 ${work.adjustedTemp}°)",
+                arrivalPart,
+                outfit
+            ).joinToString("\n")
+        )
+    }
+
+    // 접힌 알림은 한 줄만 보인다. 챙길 것이 있으면 그것부터, 없으면 기온과 옷차림을 보여준다.
+    private fun collapsedLine(
+        precip: PrecipAlert?,
+        fromTemp: String,
+        toTemp: String?,
+        outfit: String
+    ): String {
+        val temps = if (toTemp != null) "$fromTemp → $toTemp" else fromTemp
+        return if (precip != null) {
+            "${precip.emoji} ${precip.advice} · $temps"
+        } else {
+            "$temps · ${outfit.substringBefore(",")}"
+        }
     }
 
     // 알림은 출발 30분 전에 오지만 지연·재시도로 늦게 돌 수 있고, 자정을 걸친 출퇴근이면
@@ -246,33 +292,54 @@ class CommuteWeatherWorker @AssistedInject constructor(
         ThermalLevel.VERY_COLD -> "패딩에 목도리까지 챙기세요"
     }
 
-    // 챙길 것(우산 등)부터 맨 앞에 알려준다. 지금 내리는 비·눈과 도착 무렵 예보를 함께 보고
-    // 더 위험한 쪽을 알리며, 지금은 괜찮고 도착 무렵에만 오는 경우엔 그 시각을 덧붙인다.
-    private fun precipPrefix(
+    // 챙길 것(우산 등)을 알리는 첫 줄. 지금 내리는 비·눈과 도착 무렵 예보를 함께 보고
+    // 더 위험한 쪽을 알리며, 지금은 괜찮고 도착 무렵에만 오는 경우엔 도착지와 시각을 밝힌다.
+    private data class PrecipAlert(val emoji: String, val advice: String, val line: String)
+
+    private fun precipLine(
         home: WeatherInfo,
         work: WeatherInfo,
-        arrival: HourlyWeatherInfo?
-    ): String {
+        arrival: HourlyWeatherInfo?,
+        destination: String
+    ): PrecipAlert? {
         val current = listOf(home.precipitationType, work.precipitationType)
             .maxBy { it.alertPriority() }
         val forecast = arrival?.precipitationType ?: PrecipitationType.NONE
 
         val worst = if (forecast.alertPriority() > current.alertPriority()) forecast else current
-        if (worst.alertPriority() == 0) return ""
+        if (worst.alertPriority() == 0) return null
 
-        // 예보 쪽이 더 위험할 때만 도착 시각을 알려준다(지금 이미 오는 중이면 시각이 무의미).
-        val whenLabel = if (arrival != null && forecast.alertPriority() > current.alertPriority()) {
-            "도착 무렵(${arrival.hour}시) "
+        // 표제는 더 위험한 쪽을 따르되, 조언은 지금과 도착 무렵을 합쳐서 낸다.
+        // 지금 비가 오고 도착 무렵 눈이면 우산도 필요하고 미끄럼도 조심해야 한다.
+        val umbrella = listOf(current, forecast).any { it.hasRain() }
+        val slippery = listOf(current, forecast).any { it.hasSnow() }
+        val advice = when {
+            umbrella && slippery -> "우산 챙기고 미끄럼 조심하세요"
+            umbrella -> "우산 챙기세요"
+            else -> "미끄럼 조심하세요"
+        }
+
+        val (emoji, name) = when (worst) {
+            PrecipitationType.SNOW -> "❄️" to "눈"
+            PrecipitationType.RAIN_SNOW -> "🌨️" to "진눈깨비"
+            else -> "☔" to "비"
+        }
+
+        // 예보 쪽이 더 위험할 때만 도착 시각을 밝힌다(지금 이미 오는 중이면 시각이 무의미).
+        val situation = if (arrival != null && forecast.alertPriority() > current.alertPriority()) {
+            "${arrival.hour}시 도착 무렵 ${destination}에 $name"
         } else {
-            ""
+            "$name 소식"
         }
-
-        return when (worst) {
-            PrecipitationType.SNOW -> "❄️ ${whenLabel}눈 소식, 미끄럼 조심하세요 · "
-            PrecipitationType.RAIN_SNOW -> "🌨️ ${whenLabel}진눈깨비 소식, 우산 챙기고 미끄럼 조심하세요 · "
-            else -> "☔ ${whenLabel}비 소식, 우산 챙기세요 · "
-        }
+        return PrecipAlert(emoji, advice, "$emoji $situation — $advice")
     }
+
+    private fun PrecipitationType.hasRain(): Boolean =
+        this == PrecipitationType.RAIN || this == PrecipitationType.SHOWER ||
+                this == PrecipitationType.RAIN_SNOW
+
+    private fun PrecipitationType.hasSnow(): Boolean =
+        this == PrecipitationType.SNOW || this == PrecipitationType.RAIN_SNOW
 
     // 미끄럼 위험이 큰 눈을 가장 앞세우고, 진눈깨비·비 순으로 알린다. 0은 강수 없음.
     private fun PrecipitationType.alertPriority(): Int = when (this) {

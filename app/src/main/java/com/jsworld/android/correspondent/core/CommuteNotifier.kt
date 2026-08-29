@@ -18,7 +18,8 @@ class CommuteNotifier @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
 
-    fun notify(title: String, text: String) {
+    // collapsed: 접힌 알림의 한 줄, expanded: 펼쳤을 때의 여러 줄.
+    fun notify(title: String, collapsed: String, expanded: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
                 context,
@@ -46,8 +47,8 @@ class CommuteNotifier @Inject constructor(
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_app_icon)
             .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentText(collapsed)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(expanded))
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
