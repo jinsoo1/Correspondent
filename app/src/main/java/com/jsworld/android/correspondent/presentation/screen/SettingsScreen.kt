@@ -57,6 +57,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import android.Manifest
+import android.content.Intent
+import android.provider.Settings
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -101,22 +104,32 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+
+    var hasNotificationPermission by remember { mutableStateOf(context.canPostNotifications()) }
+    var permissionDenied by remember { mutableStateOf(false) }
+
+    // 시스템 설정에서 알림을 껐다 켜고 돌아올 수 있어, 화면에 돌아올 때마다 다시 확인한다.
+    LifecycleResumeEffect(Unit) {
+        hasNotificationPermission = context.canPostNotifications()
+        onPauseOrDispose { }
+    }
+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { }
+    ) { granted ->
+        hasNotificationPermission = granted
+        permissionDenied = !granted
+        // 허용된 뒤에만 실제로 켠다. 거부하면 꺼진 상태를 유지한다.
+        if (granted) onCommuteEnabledChange(true)
+    }
 
-    // 출퇴근 모드를 켜는 순간 알림 권한을 요청한다.
+    // 알림 권한이 없으면 켜도 알림이 오지 않으므로, 권한을 먼저 받고 나서 켠다.
     val onCommuteEnabled: (Boolean) -> Unit = { enabled ->
-        if (enabled &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        when {
+            !enabled -> onCommuteEnabledChange(false)
+            hasNotificationPermission -> onCommuteEnabledChange(true)
+            else -> notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        onCommuteEnabledChange(enabled)
     }
 
     Scaffold(
@@ -185,6 +198,9 @@ fun SettingsScreen(
             item {
                 CommuteSettingSection(
                     uiState = uiState,
+                    hasNotificationPermission = hasNotificationPermission,
+                    permissionDenied = permissionDenied,
+                    onOpenNotificationSettings = { context.openAppNotificationSettings() },
                     onEnabledChange = onCommuteEnabled,
                     onDepartureRegionSelected = onCommuteDepartureRegionSelected,
                     onArrivalRegionSelected = onCommuteArrivalRegionSelected,
@@ -411,6 +427,9 @@ fun AppInfoSection(
 @Composable
 private fun CommuteSettingSection(
     uiState: SettingsUiState,
+    hasNotificationPermission: Boolean,
+    permissionDenied: Boolean,
+    onOpenNotificationSettings: () -> Unit,
     onEnabledChange: (Boolean) -> Unit,
     onDepartureRegionSelected: (String) -> Unit,
     onArrivalRegionSelected: (String) -> Unit,
@@ -421,6 +440,8 @@ private fun CommuteSettingSection(
     onEveningNotifyChange: (Boolean) -> Unit
 ) {
     val canUseCommute = uiState.favoriteRegions.size >= 2
+    // 권한이 없으면 알림이 오지 않으므로 실제로 켜진 상태로 보지 않는다.
+    val effectivelyEnabled = canUseCommute && uiState.commuteEnabled && hasNotificationPermission
 
     SettingSectionCard(title = "출퇴근 모드") {
         Row(
@@ -437,7 +458,7 @@ private fun CommuteSettingSection(
                 )
             }
             Switch(
-                checked = canUseCommute && uiState.commuteEnabled,
+                checked = effectivelyEnabled,
                 onCheckedChange = onEnabledChange,
                 enabled = canUseCommute
             )
@@ -450,7 +471,22 @@ private fun CommuteSettingSection(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        } else if (uiState.commuteEnabled) {
+        } else if (!hasNotificationPermission && (uiState.commuteEnabled || permissionDenied)) {
+            // 권한을 거부했거나 나중에 껐을 때. 한 번 거부하면 다시 물어도 창이 안 뜨므로
+            // 시스템 설정으로 보내는 것이 확실하다.
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "알림 권한이 없어 출퇴근 알림을 보낼 수 없어요. 알림을 허용하면 켤 수 있습니다.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+            TextButton(
+                onClick = onOpenNotificationSettings,
+                contentPadding = PaddingValues(0.dp)
+            ) {
+                Text("알림 설정 열기")
+            }
+        } else if (effectivelyEnabled) {
             Spacer(Modifier.height(12.dp))
 
             run {
@@ -828,4 +864,20 @@ fun NoticeSettingSection(
             )
         }
     }
+}
+
+// API 33 미만은 런타임 권한이 없어 항상 허용으로 본다.
+private fun android.content.Context.canPostNotifications(): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+
+// 앱의 알림 설정 화면으로 보낸다.
+private fun android.content.Context.openAppNotificationSettings() {
+    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { startActivity(intent) }
 }
