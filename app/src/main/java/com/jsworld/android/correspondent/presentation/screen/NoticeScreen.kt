@@ -12,16 +12,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,9 +28,7 @@ import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,33 +40,23 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import com.google.android.gms.ads.AdListener
-import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.AdSize
-import com.google.android.gms.ads.AdView
-import com.google.android.gms.ads.LoadAdError
-import com.jsworld.android.correspondent.BuildConfig
-import com.jsworld.android.correspondent.domain.model.Notice
 import com.jsworld.android.correspondent.core.AdConfig
+import com.jsworld.android.correspondent.domain.model.Notice
+import com.jsworld.android.correspondent.presentation.component.AppBadge
+import com.jsworld.android.correspondent.presentation.component.AppCard
+import com.jsworld.android.correspondent.presentation.theme.Radius
+import com.jsworld.android.correspondent.presentation.theme.Sizes
+import com.jsworld.android.correspondent.presentation.theme.Spacing
 import com.jsworld.android.correspondent.presentation.viewModel.NoticeUiState
-import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,7 +66,10 @@ fun NoticeScreen(
     modifier: Modifier = Modifier
 ) {
     Scaffold(
-        modifier = modifier.fillMaxSize().navigationBarsPadding(),
+        modifier = modifier
+            .fillMaxSize()
+            .navigationBarsPadding(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -90,53 +78,37 @@ fun NoticeScreen(
                 title = {
                     Text(
                         text = "공지사항",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.titleLarge
                     )
                 },
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBackClick
-                    ) {
+                    IconButton(onClick = onBackClick) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "뒤로가기"
+                            contentDescription = "뒤로가기",
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
             )
         },
         bottomBar = {
-            AdBanner(
-                productionAdUnitId = AdConfig.PROD_NOTICE_BANNER
-            )
+            AdBanner(productionAdUnitId = AdConfig.PROD_NOTICE_BANNER)
         }
     ) { innerPadding ->
+        val contentModifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding)
+
         when {
-            uiState.isLoading -> {
-                NoticeLoadingContent(
-                    modifier = modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                )
-            }
+            uiState.isLoading -> NoticeLoadingContent(modifier = contentModifier)
 
-            uiState.notices.isEmpty() -> {
-                EmptyNoticeContent(
-                    modifier = modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                )
-            }
+            uiState.notices.isEmpty() -> EmptyNoticeContent(modifier = contentModifier)
 
-            else -> {
-                NoticeContent(
-                    notices = uiState.notices,
-                    modifier = modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                )
-            }
+            else -> NoticeContent(
+                notices = uiState.notices,
+                modifier = contentModifier
+            )
         }
     }
 }
@@ -149,138 +121,65 @@ private fun NoticeContent(
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(
-            start = 16.dp,
-            top = 12.dp,
-            end = 16.dp,
-            bottom = 24.dp
+            start = Spacing.screenHorizontal,
+            top = Spacing.sm,
+            end = Spacing.screenHorizontal,
+            bottom = Spacing.xxl
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards)
     ) {
-        item {
-            NoticeHeader()
-        }
-
-        items(
+        // 상단 배너("앱 소식 · 업데이트와 안내사항을 확인해보세요")는 지웠다.
+        // 상단바 제목과 여기로 들어온 설정 행이 이미 같은 말을 하고 있었다.
+        itemsIndexed(
             items = notices,
-            key = { notice -> notice.id }
-        ) { notice ->
+            key = { _, notice -> notice.id }
+        ) { index, notice ->
             NoticeAccordionCard(
-                notice = notice
+                notice = notice,
+                // 가장 최근 공지는 펼친 상태로 시작한다. 대개 이걸 보러 들어온다.
+                initiallyExpanded = index == 0
             )
         }
     }
 }
-
-@Composable
-private fun NoticeHeader(
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-    ) {
-        Row(
-            modifier = Modifier.padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                modifier = Modifier.size(44.dp)
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Campaign,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "앱 소식",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-
-                Text(
-                    text = "업데이트와 안내사항을 확인해보세요.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
-                )
-            }
-        }
-    }
-}
-
 
 @Composable
 private fun NoticeAccordionCard(
     notice: Notice,
+    initiallyExpanded: Boolean,
     modifier: Modifier = Modifier
 ) {
     var expanded by rememberSaveable(notice.id) {
-        mutableStateOf(false)
+        mutableStateOf(initiallyExpanded)
     }
 
-    ElevatedCard(
+    AppCard(
         modifier = modifier
-            .fillMaxWidth()
             .animateContentSize()
-            .clip(RoundedCornerShape(22.dp))
-            .clickable {
-                expanded = !expanded
-            },
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.elevatedCardElevation(
-            defaultElevation = 3.dp
-        )
+            .clickable { expanded = !expanded },
+        verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp)
-        ) {
-            NoticeCardHeader(
-                notice = notice,
-                expanded = expanded
+        NoticeCardHeader(
+            notice = notice,
+            expanded = expanded
+        )
+
+        if (!expanded) {
+            Text(
+                text = notice.content.toParagraphs().firstOrNull().orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
+        }
 
-            if (!expanded) {
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    text = notice.content.toParagraphs().firstOrNull().orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 20.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            AnimatedVisibility(
-                visible = expanded,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                NoticeExpandedContent(
-                    notice = notice
-                )
-            }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            NoticeExpandedContent(notice = notice)
         }
     }
 }
@@ -297,15 +196,13 @@ private fun NoticeCardHeader(
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
-                VersionChip(
-                    version = notice.version
-                )
+                AppBadge(text = "v${notice.version}")
 
                 Text(
                     text = notice.date,
@@ -317,7 +214,6 @@ private fun NoticeCardHeader(
             Text(
                 text = notice.title,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
@@ -328,32 +224,11 @@ private fun NoticeCardHeader(
             } else {
                 Icons.Default.KeyboardArrowDown
             },
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 12.dp)
-        )
-    }
-}
-
-@Composable
-private fun VersionChip(
-    version: String,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.primaryContainer
-    ) {
-        Text(
-            text = "v$version",
-            modifier = Modifier.padding(
-                horizontal = 10.dp,
-                vertical = 5.dp
-            ),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onPrimaryContainer
+            contentDescription = if (expanded) "접기" else "펼치기",
+            modifier = Modifier
+                .padding(start = Spacing.md)
+                .size(Sizes.iconLg),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -364,41 +239,21 @@ private fun NoticeExpandedContent(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.padding(top = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-        )
-
-        NoticeParagraphList(
-            paragraphs = notice.content.toParagraphs()
-        )
-
-        if (notice.next.isNotEmpty()) {
-            NextUpdateSection(
-                updates = notice.next
-            )
-        }
-    }
-}
-
-@Composable
-private fun NoticeParagraphList(
-    paragraphs: List<String>,
-    modifier: Modifier = Modifier
-) {
-    Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
-        paragraphs.forEach { paragraph ->
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+        notice.content.toParagraphs().forEach { paragraph ->
             Text(
                 text = paragraph,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                lineHeight = 21.sp
+                color = MaterialTheme.colorScheme.onSurface
             )
+        }
+
+        if (notice.next.isNotEmpty()) {
+            NextUpdateSection(updates = notice.next)
         }
     }
 }
@@ -410,81 +265,55 @@ private fun NextUpdateSection(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+        shape = RoundedCornerShape(Radius.md),
+        color = MaterialTheme.colorScheme.primaryContainer
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
             ) {
                 Icon(
                     imageVector = Icons.Default.AutoAwesome,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(Sizes.iconSm),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
                 )
-
-                Spacer(modifier = Modifier.width(6.dp))
 
                 Text(
                     text = "다음 업데이트 예정",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
 
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                updates.forEach { update ->
-                    NextUpdateItem(
-                        text = update
+            updates.forEach { update ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .padding(top = 3.dp)
+                            .size(Sizes.iconSm),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+
+                    Text(
+                        text = update,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun NextUpdateItem(
-    text: String,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-            modifier = Modifier.size(22.dp)
-        ) {
-            Box(
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.width(9.dp))
-
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            lineHeight = 20.sp,
-            modifier = Modifier.weight(1f)
-        )
     }
 }
 
@@ -496,7 +325,7 @@ private fun NoticeLoadingContent(
         modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
-        CircularProgressIndicator()
+        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -505,26 +334,24 @@ private fun EmptyNoticeContent(
     modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = modifier.padding(24.dp),
+        modifier = modifier.padding(Spacing.xxl),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier.size(64.dp)
             ) {
-                Box(
-                    contentAlignment = Alignment.Center
-                ) {
+                Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Campaign,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(Sizes.iconXl),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
             }
@@ -532,7 +359,7 @@ private fun EmptyNoticeContent(
             Text(
                 text = "아직 등록된 공지사항이 없어요",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             Text(
