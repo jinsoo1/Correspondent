@@ -7,6 +7,7 @@ import com.jsworld.android.correspondent.domain.model.RegionInfo
 import com.jsworld.android.correspondent.domain.model.WeatherCondition
 import com.jsworld.android.correspondent.domain.model.WeatherCharacterState
 import com.jsworld.android.correspondent.domain.model.PrecipitationType
+import com.jsworld.android.correspondent.domain.model.SkyStatus
 
 
 data class HomeUiState(
@@ -42,13 +43,24 @@ data class HomeWeatherUiModel(
     val temperatureText: String,
     val weatherText: String,
     val feelsLikeText: String,
-    val highLowText: String,
-    val morningTempText: String,
-    val afternoonTempText: String,
-    val eveningTempText: String,
+    val highTempText: String,
+    val lowTempText: String,
+    /** 아침 · 낮 · 저녁 대표 기온. */
+    val dayTemps: List<DayTempUiModel>,
     val sourceText: String,
     val weatherCondition: WeatherCondition,
-    val characterState: WeatherCharacterState
+    val characterState: WeatherCharacterState,
+    val skyStatus: SkyStatus,
+    val precipitationType: PrecipitationType
+)
+
+/**
+ * 라벨과 값을 나눠서 들고 있는다.
+ * "아침 23°" 한 덩어리로 넘기면 화면에서 라벨 위·값 아래로 못 쌓는다.
+ */
+data class DayTempUiModel(
+    val label: String,
+    val valueText: String
 )
 
 data class HomeRecommendationUiModel(

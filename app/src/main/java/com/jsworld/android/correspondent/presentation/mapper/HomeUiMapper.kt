@@ -2,6 +2,7 @@ package com.jsworld.android.correspondent.presentation.mapper
 
 import android.util.Log
 import com.jsworld.android.correspondent.presentation.model.HomeRecommendationUiModel
+import com.jsworld.android.correspondent.presentation.model.DayTempUiModel
 import com.jsworld.android.correspondent.presentation.model.HomeWeatherUiModel
 import com.jsworld.android.correspondent.domain.model.OutfitRecommendation
 import com.jsworld.android.correspondent.presentation.model.OutfitTimeSlot
@@ -58,13 +59,18 @@ fun WeatherInfo.toHomeWeatherUiModel(): HomeWeatherUiModel {
         temperatureText = "${currentTemp}°",
         weatherText = weatherCondition.toDisplayName(),
         feelsLikeText = "${feelsLike}°",
-        highLowText = "최고 ${maxTemp}° / 최저 ${minTemp}°",
-        morningTempText = morningTemp.toTimeTempText("아침"),
-        afternoonTempText = afternoonTemp.toTimeTempText("낮"),
-        eveningTempText = eveningTemp.toTimeTempText("저녁"),
+        highTempText = "${maxTemp}°",
+        lowTempText = "${minTemp}°",
+        dayTemps = listOf(
+            DayTempUiModel("아침", morningTemp.toTempValueText()),
+            DayTempUiModel("낮", afternoonTemp.toTempValueText()),
+            DayTempUiModel("저녁", eveningTemp.toTempValueText())
+        ),
         sourceText = "기상청 단기예보 · ${fetchedAtMillis.toUpdatedTimeText()} 업데이트",
         weatherCondition = weatherCondition,
-        characterState = WeatherCharacterStateMapper.map(this)
+        characterState = WeatherCharacterStateMapper.map(this),
+        skyStatus = skyStatus,
+        precipitationType = precipitationType
     )
 }
 
@@ -470,9 +476,5 @@ private fun Long.toUpdatedTimeText(): String {
     return "%02d:%02d".format(time.hour, time.minute)
 }
 
-private fun Int?.toTimeTempText(label: String): String {
-    return this?.let { temp ->
-        "$label ${temp}°"
-    } ?: "$label -"
-}
+private fun Int?.toTempValueText(): String = this?.let { "${it}°" } ?: "-"
 
