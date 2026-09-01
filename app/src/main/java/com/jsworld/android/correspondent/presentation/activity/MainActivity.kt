@@ -9,7 +9,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -68,11 +67,12 @@ class MainActivity : ComponentActivity() {
     fun ReporterApp() {
         val navController = rememberNavController()
 
-        MaterialTheme {
-            ReporterNavHost(
-                navController = navController
-            )
-        }
+        // CorrespondentTheme 안에서 MaterialTheme 를 한 번 더 감싸지 않는다.
+        // 인자 없는 MaterialTheme 는 상위 값을 그대로 물려받아 아무 일도 하지 않으면서,
+        // 테마가 두 겹인 것처럼 보이게 만든다.
+        ReporterNavHost(
+            navController = navController
+        )
     }
 
 }

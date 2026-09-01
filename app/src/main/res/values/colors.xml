@@ -2,4 +2,7 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Compose 의 colorScheme.background(Neutral50) 과 같은 값 -->
+    <color name="window_background">#FFF6F8FC</color>
 </resources>

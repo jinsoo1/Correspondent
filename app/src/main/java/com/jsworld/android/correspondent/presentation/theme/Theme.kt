@@ -8,65 +8,109 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
+/**
+ * M3 색 역할을 **전부** 지정한다.
+ *
+ * 일부만 지정하면 나머지는 M3 기본 보라 팔레트로 폴백해서, `colors`를 넘기지 않은
+ * 카드가 연분홍(surfaceContainerLow 기본값)으로 뜨거나 테두리가 보라끼 도는 회색
+ * (outline 기본값)이 되는 문제가 생긴다. 새 역할을 쓰기 전에 여기 값이 있는지 확인할 것.
+ */
 private val LightColorScheme = lightColorScheme(
-    primary = SkyBlue,
-    onPrimary = Color.White,
-    primaryContainer = SkyBlueLight,
-    onPrimaryContainer = SkyBlueDark,
+    primary = Sky600,
+    onPrimary = Neutral0,
+    primaryContainer = Sky100,
+    onPrimaryContainer = Sky800,
+    inversePrimary = Sky300,
 
-    secondary = SoftGreen,
-    onSecondary = Color.White,
-    secondaryContainer = SoftGreenLight,
-    onSecondaryContainer = TextDark,
+    secondary = Apricot600,
+    onSecondary = Neutral0,
+    secondaryContainer = Apricot100,
+    onSecondaryContainer = Apricot800,
 
-    tertiary = WarmYellow,
-    onTertiary = TextDark,
-    tertiaryContainer = WarmYellowLight,
-    onTertiaryContainer = TextDark,
+    tertiary = Mint600,
+    onTertiary = Neutral0,
+    tertiaryContainer = Mint100,
+    onTertiaryContainer = Mint800,
 
-    background = Color(0xFFFAFCFF),
-    onBackground = TextDark,
+    background = Neutral50,
+    onBackground = Neutral800,
 
-    surface = Color.White,
-    onSurface = TextDark,
+    surface = Neutral0,
+    onSurface = Neutral800,
+    surfaceVariant = Neutral100,
+    onSurfaceVariant = Neutral600,
+    surfaceTint = Sky500,
 
-    surfaceVariant = CloudGray,
-    onSurfaceVariant = TextGray,
+    surfaceBright = Neutral0,
+    surfaceDim = Neutral200,
+    surfaceContainerLowest = Neutral0,
+    surfaceContainerLow = Neutral25,
+    surfaceContainer = Neutral50,
+    surfaceContainerHigh = Neutral100,
+    surfaceContainerHighest = Neutral200,
 
-    error = ErrorRed,
-    onError = Color.White
+    inverseSurface = Neutral800,
+    inverseOnSurface = Neutral50,
+
+    error = Coral500,
+    onError = Neutral0,
+    errorContainer = Coral100,
+    onErrorContainer = Coral700,
+
+    outline = Neutral400,
+    outlineVariant = Neutral200,
+    scrim = Color.Black
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFF90CAF9),
-    onPrimary = Color(0xFF00344F),
-    primaryContainer = Color(0xFF0B4F8A),
-    onPrimaryContainer = Color(0xFFE3F2FF),
+    primary = Sky300,
+    onPrimary = Sky900,
+    primaryContainer = Sky800,
+    onPrimaryContainer = Sky100,
+    inversePrimary = Sky600,
 
-    secondary = Color(0xFFA5D6A7),
-    onSecondary = Color(0xFF123414),
-    secondaryContainer = Color(0xFF245127),
-    onSecondaryContainer = Color(0xFFEAF9E3),
+    secondary = Apricot300,
+    onSecondary = Apricot900,
+    secondaryContainer = Apricot800,
+    onSecondaryContainer = Apricot100,
 
-    tertiary = Color(0xFFFFD980),
-    onTertiary = Color(0xFF3A2A00),
-    tertiaryContainer = Color(0xFF5C4300),
-    onTertiaryContainer = Color(0xFFFFF3D6),
+    tertiary = Mint300,
+    onTertiary = Mint900,
+    tertiaryContainer = Mint800,
+    onTertiaryContainer = Mint100,
 
-    background = Color(0xFF101820),
-    onBackground = Color(0xFFEAF0F6),
+    background = Neutral900,
+    onBackground = Neutral100,
 
-    surface = Color(0xFF182430),
-    onSurface = Color(0xFFEAF0F6),
+    surface = Neutral850,
+    onSurface = Neutral100,
+    surfaceVariant = Neutral750,
+    onSurfaceVariant = Neutral300,
+    surfaceTint = Sky300,
 
-    surfaceVariant = Color(0xFF263544),
-    onSurfaceVariant = Color(0xFFB8C4D0),
+    surfaceBright = Neutral700,
+    surfaceDim = Neutral900,
+    surfaceContainerLowest = Neutral900,
+    surfaceContainerLow = Neutral850,
+    surfaceContainer = Neutral800,
+    surfaceContainerHigh = Neutral750,
+    surfaceContainerHighest = Neutral700,
 
-    error = Color(0xFFFF8A80),
-    onError = Color(0xFF3A0000)
+    inverseSurface = Neutral100,
+    inverseOnSurface = Neutral800,
+
+    error = Coral300,
+    onError = Coral900,
+    errorContainer = Coral700,
+    onErrorContainer = Coral100,
+
+    outline = Neutral500,
+    outlineVariant = Neutral700,
+    scrim = Color.Black
 )
 
 @Composable
@@ -86,9 +130,13 @@ fun CorrespondentTheme(
         else -> LightColorScheme
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = AppTypography,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalWeatherPalette provides weatherPalette(darkTheme)
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = AppTypography,
+            content = content
+        )
+    }
 }
