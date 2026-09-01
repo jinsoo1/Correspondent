@@ -122,6 +122,41 @@ class RegionSelectViewModel @Inject constructor(
         }
     }
 
+    /**
+     * 지역 검색.
+     *
+     * 시도 17개를 하나씩 열어 시군구를 찾는 것이 유일한 경로였다.
+     * 이미 메모리에 있는 [allRegions] 를 그대로 걸러 쓴다.
+     */
+    fun updateSearchQuery(query: String) {
+        val trimmed = query.trim()
+
+        val results = if (trimmed.isBlank()) {
+            emptyList()
+        } else {
+            allRegions
+                .filter { region ->
+                    region.level2.contains(trimmed, ignoreCase = true) ||
+                            region.level1.contains(trimmed, ignoreCase = true) ||
+                            region.displayName.contains(trimmed, ignoreCase = true)
+                }
+                .take(SEARCH_RESULT_LIMIT)
+        }
+
+        _uiState.update {
+            it.copy(
+                searchQuery = query,
+                searchResults = results
+            )
+        }
+    }
+
+    fun clearSearchQuery() {
+        _uiState.update {
+            it.copy(searchQuery = "", searchResults = emptyList())
+        }
+    }
+
     fun clearSelectedLevel1() {
         _uiState.update {
             it.copy(
@@ -129,5 +164,10 @@ class RegionSelectViewModel @Inject constructor(
                 level2List = emptyList()
             )
         }
+    }
+
+    private companion object {
+        // 목록이 길어져도 스크롤이 끝없이 늘어나지 않게 자른다.
+        const val SEARCH_RESULT_LIMIT = 60
     }
 }

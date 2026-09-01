@@ -17,10 +17,11 @@ fun RegionSelectRoute(
     RegionSelectScreen(
         uiState = uiState,
         onBack = {
-            if (uiState.selectedLevel1 != null) {
-                viewModel.clearSelectedLevel1()
-            } else {
-                onBack()
+            // 검색 중이면 검색을 먼저 닫고, 그다음 시군구 → 화면 순서로 되돌린다.
+            when {
+                uiState.isSearching -> viewModel.clearSearchQuery()
+                uiState.selectedLevel1 != null -> viewModel.clearSelectedLevel1()
+                else -> onBack()
             }
         },
         onSelectLevel1 = viewModel::selectLevel1,
@@ -31,6 +32,7 @@ fun RegionSelectRoute(
             )
         },
         onToggleFavorite = viewModel::toggleFavorite,
-        onConsumeFavoriteLimitMessage = viewModel::consumeFavoriteLimitMessage
+        onConsumeFavoriteLimitMessage = viewModel::consumeFavoriteLimitMessage,
+        onSearchQueryChange = viewModel::updateSearchQuery
     )
 }

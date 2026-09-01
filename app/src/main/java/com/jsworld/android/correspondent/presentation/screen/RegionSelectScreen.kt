@@ -1,66 +1,61 @@
 package com.jsworld.android.correspondent.presentation.screen
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.jsworld.android.correspondent.domain.model.RegionInfo
-import com.jsworld.android.correspondent.presentation.model.RegionSelectUiState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
-import com.google.android.gms.ads.AdListener
-import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.AdSize
-import com.google.android.gms.ads.AdView
-import com.google.android.gms.ads.LoadAdError
-import com.jsworld.android.correspondent.BuildConfig
 import com.jsworld.android.correspondent.core.AdConfig
-import kotlinx.coroutines.delay
+import com.jsworld.android.correspondent.domain.model.RegionInfo
+import com.jsworld.android.correspondent.presentation.component.AppBadge
+import com.jsworld.android.correspondent.presentation.component.SectionHeader
+import com.jsworld.android.correspondent.presentation.model.RegionSelectUiState
+import com.jsworld.android.correspondent.presentation.theme.Radius
+import com.jsworld.android.correspondent.presentation.theme.Sizes
+import com.jsworld.android.correspondent.presentation.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,6 +66,7 @@ fun RegionSelectScreen(
     onSelectRegion: (RegionInfo) -> Unit,
     onToggleFavorite: (RegionInfo) -> Unit,
     onConsumeFavoriteLimitMessage: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -85,10 +81,11 @@ fun RegionSelectScreen(
     }
 
     Scaffold(
-        modifier = modifier.fillMaxSize().navigationBarsPadding(),
-        snackbarHost = {
-            SnackbarHost(hostState = snackbarHostState)
-        },
+        modifier = modifier
+            .fillMaxSize()
+            .navigationBarsPadding(),
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -96,59 +93,167 @@ fun RegionSelectScreen(
                 ),
                 title = {
                     Text(
-                        text = uiState.selectedLevel1 ?: "지역 선택"
+                        text = uiState.selectedLevel1 ?: "지역 선택",
+                        style = MaterialTheme.typography.titleLarge
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "뒤로가기"
+                            contentDescription = "뒤로가기",
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
             )
         },
         bottomBar = {
-            AdBanner(
-                productionAdUnitId = AdConfig.PROD_REGION_SELECT_BANNER
-            )
+            AdBanner(productionAdUnitId = AdConfig.PROD_REGION_SELECT_BANNER)
         }
     ) { innerPadding ->
-        when {
-            uiState.isLoading -> {
-                Box(
-                    modifier = modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            RegionSearchField(
+                query = uiState.searchQuery,
+                onQueryChange = onSearchQueryChange,
+                modifier = Modifier.padding(
+                    horizontal = Spacing.screenHorizontal,
+                    vertical = Spacing.sm
+                )
+            )
+
+            when {
+                uiState.isLoading -> Box(
+                    modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
-            }
 
-            uiState.selectedLevel1 == null -> {
-                Level1RegionList(
+                uiState.isSearching -> SearchResultList(
+                    results = uiState.searchResults,
+                    selectedRegionId = uiState.selectedRegionId,
+                    favoriteRegionIds = uiState.favoriteRegionIds,
+                    onSelectRegion = onSelectRegion,
+                    onToggleFavorite = onToggleFavorite
+                )
+
+                uiState.selectedLevel1 == null -> Level1RegionList(
                     level1List = uiState.level1List,
                     selectedRegionLevel1 = uiState.selectedRegionLevel1,
                     favoriteRegions = uiState.favoriteRegions,
                     onSelectLevel1 = onSelectLevel1,
                     onSelectRegion = onSelectRegion,
-                    onToggleFavorite = onToggleFavorite,
-                    modifier = modifier.padding(innerPadding)
+                    onToggleFavorite = onToggleFavorite
                 )
-            }
 
-            else -> {
-                Level2RegionList(
+                else -> Level2RegionList(
                     regions = uiState.level2List,
                     selectedRegionId = uiState.selectedRegionId,
                     favoriteRegionIds = uiState.favoriteRegionIds,
                     onSelectRegion = onSelectRegion,
-                    onToggleFavorite = onToggleFavorite,
-                    modifier = modifier.padding(innerPadding)
+                    onToggleFavorite = onToggleFavorite
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun RegionSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = modifier.fillMaxWidth(),
+        placeholder = { Text("지역 이름으로 찾기 (예: 영등포)") },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "검색어 지우기",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(Radius.pill),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        colors = OutlinedTextFieldDefaults.colors(
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            focusedBorderColor = MaterialTheme.colorScheme.primary
+        )
+    )
+}
+
+@Composable
+private fun SearchResultList(
+    results: List<RegionInfo>,
+    selectedRegionId: String?,
+    favoriteRegionIds: Set<String>,
+    onSelectRegion: (RegionInfo) -> Unit,
+    onToggleFavorite: (RegionInfo) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (results.isEmpty()) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(horizontal = Spacing.xxl, vertical = Spacing.xxxl),
+            // 검색창 바로 아래에 답이 오도록 위쪽에 붙인다.
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Text(
+                text = "찾는 지역이 없어요.\n시·군·구 이름으로 검색해보세요.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+        return
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = Spacing.screenHorizontal,
+            end = Spacing.screenHorizontal,
+            top = Spacing.xs,
+            bottom = Spacing.xxl
+        ),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        items(items = results, key = { "search_${it.id}" }) { region ->
+            RegionRow(
+                title = region.level2,
+                subtitle = region.level1,
+                isSelected = region.id == selectedRegionId,
+                onClick = { onSelectRegion(region) },
+                trailing = {
+                    FavoriteIconButton(
+                        isFavorite = region.id in favoriteRegionIds,
+                        onClick = { onToggleFavorite(region) }
+                    )
+                }
+            )
         }
     }
 }
@@ -165,229 +270,63 @@ private fun Level1RegionList(
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        contentPadding = PaddingValues(
+            start = Spacing.screenHorizontal,
+            end = Spacing.screenHorizontal,
+            top = Spacing.xs,
+            bottom = Spacing.xxl
+        ),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         if (favoriteRegions.isNotEmpty()) {
             item {
-                FavoriteRegionSectionTitle(
-                    count = favoriteRegions.size
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    SectionHeader(text = "즐겨찾기 지역")
+
+                    AppBadge(text = "${favoriteRegions.size}/3")
+                }
             }
 
-            items(
-                items = favoriteRegions,
-                key = { "favorite_${it.id}" }
-            ) { region ->
-                FavoriteRegionItem(
-                    region = region,
+            items(items = favoriteRegions, key = { "favorite_${it.id}" }) { region ->
+                RegionRow(
+                    title = region.level2,
+                    subtitle = region.level1,
+                    isSelected = false,
+                    leadingIcon = true,
                     onClick = { onSelectRegion(region) },
-                    onRemoveFavorite = { onToggleFavorite(region) }
-                )
-            }
-
-            item {
-                HorizontalDivider(
-                    modifier = Modifier.padding(
-                        horizontal = 16.dp,
-                        vertical = 8.dp
-                    ),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    trailing = {
+                        FavoriteIconButton(
+                            isFavorite = true,
+                            onClick = { onToggleFavorite(region) }
+                        )
+                    }
                 )
             }
         }
 
         item {
-            Text(
-                text = "전체 지역",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(
-                    start = 20.dp,
-                    top = 8.dp,
-                    bottom = 4.dp
-                )
-            )
+            SectionHeader(text = "전체 지역")
         }
 
-        items(
-            items = level1List,
-            key = { it }
-        ) { level1 ->
-            RegionLevel1Item(
-                level1 = level1,
+        items(items = level1List, key = { it }) { level1 ->
+            RegionRow(
+                title = level1,
+                subtitle = null,
                 isSelected = level1 == selectedRegionLevel1,
-                onClick = { onSelectLevel1(level1) }
+                onClick = { onSelectLevel1(level1) },
+                trailing = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(Sizes.iconMd),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             )
-        }
-    }
-}
-
-@Composable
-private fun RegionLevel1Item(
-    level1: String,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(16.dp),
-        tonalElevation = if (isSelected) 3.dp else 1.dp,
-        border = BorderStroke(
-            width = if (isSelected) 2.dp else 1.dp,
-            color = if (isSelected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            }
-        ),
-        color = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        }
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = level1,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (isSelected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                modifier = Modifier.weight(1f)
-            )
-
-            if (isSelected) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = "선택됨",
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FavoriteRegionSectionTitle(
-    count: Int,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = Icons.Default.Star,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-
-        Spacer(modifier = Modifier.width(6.dp))
-
-        Text(
-            text = "즐겨찾기 지역",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Spacer(modifier = Modifier.width(6.dp))
-
-        Text(
-            text = "$count/3",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun FavoriteRegionItem(
-    region: RegionInfo,
-    onClick: () -> Unit,
-    onRemoveFavorite: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(18.dp),
-        tonalElevation = 2.dp,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-        ),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 18.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.LocationOn,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .padding(8.dp)
-                        .size(18.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = region.displayName,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Text(
-                    text = "즐겨찾기한 지역",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            IconButton(
-                onClick = onRemoveFavorite
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Star,
-                    contentDescription = "즐겨찾기 삭제",
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
         }
     }
 }
@@ -403,92 +342,121 @@ private fun Level2RegionList(
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        contentPadding = PaddingValues(
+            start = Spacing.screenHorizontal,
+            end = Spacing.screenHorizontal,
+            top = Spacing.xs,
+            bottom = Spacing.xxl
+        ),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         item {
             Text(
                 text = "별을 눌러 자주 보는 지역을 최대 3개까지 저장할 수 있어요.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(
-                    start = 20.dp,
-                    end = 20.dp,
-                    top = 4.dp,
-                    bottom = 4.dp
-                )
+                    horizontal = Spacing.xs,
+                    vertical = Spacing.xs
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
-        items(
-            items = regions,
-            key = { it.id }
-        ) { region ->
-            RegionLevel2Item(
-                region = region,
+        items(items = regions, key = { it.id }) { region ->
+            RegionRow(
+                title = region.level2,
+                subtitle = if (region.id == selectedRegionId) "현재 선택된 지역" else null,
                 isSelected = region.id == selectedRegionId,
-                isFavorite = region.id in favoriteRegionIds,
                 onClick = { onSelectRegion(region) },
-                onToggleFavorite = { onToggleFavorite(region) }
+                trailing = {
+                    FavoriteIconButton(
+                        isFavorite = region.id in favoriteRegionIds,
+                        onClick = { onToggleFavorite(region) }
+                    )
+                }
             )
         }
     }
 }
 
+/**
+ * 지역 목록의 한 줄.
+ *
+ * 시도 · 시군구 · 즐겨찾기 · 검색 결과가 서로 다른 카드 모양이었다.
+ * 높이와 여백이 같은 한 가지 행으로 모은다.
+ */
 @Composable
-private fun RegionLevel2Item(
-    region: RegionInfo,
+private fun RegionRow(
+    title: String,
+    subtitle: String?,
     isSelected: Boolean,
-    isFavorite: Boolean,
     onClick: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    leadingIcon: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(16.dp),
-        tonalElevation = if (isSelected) 3.dp else 1.dp,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(Radius.md),
+        color = if (isSelected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
         border = BorderStroke(
-            width = if (isSelected) 2.dp else 1.dp,
+            width = 1.dp,
             color = if (isSelected) {
                 MaterialTheme.colorScheme.primary
             } else {
                 MaterialTheme.colorScheme.outlineVariant
             }
-        ),
-        color = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        }
+        )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .heightIn(min = Sizes.minTouchTarget + Spacing.xs)
+                .padding(start = Spacing.lg, end = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
+            if (leadingIcon) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .padding(Spacing.sm)
+                            .size(Sizes.iconSm),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = region.level2,
+                    text = title,
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (isSelected) {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.onPrimaryContainer
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     }
                 )
 
-                if (isSelected) {
+                if (subtitle != null) {
                     Text(
-                        text = "현재 선택된 지역",
+                        text = subtitle,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     )
                 }
             }
@@ -497,17 +465,12 @@ private fun RegionLevel2Item(
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = "선택됨",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(horizontal = 4.dp)
-                        .size(22.dp)
+                    modifier = Modifier.size(Sizes.iconMd),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
 
-            FavoriteIconButton(
-                isFavorite = isFavorite,
-                onClick = onToggleFavorite
-            )
+            if (trailing != null) trailing()
         }
     }
 }
@@ -522,34 +485,15 @@ private fun FavoriteIconButton(
         onClick = onClick,
         modifier = modifier
     ) {
-        Surface(
-            shape = CircleShape,
-            color = if (isFavorite) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+        Icon(
+            imageVector = if (isFavorite) Icons.Default.Star else Icons.Outlined.StarBorder,
+            contentDescription = if (isFavorite) "즐겨찾기 삭제" else "즐겨찾기 추가",
+            modifier = Modifier.size(Sizes.iconLg),
+            tint = if (isFavorite) {
+                MaterialTheme.colorScheme.primary
             } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                MaterialTheme.colorScheme.outline
             }
-        ) {
-            Icon(
-                imageVector = if (isFavorite) {
-                    Icons.Default.Star
-                } else {
-                    Icons.Outlined.StarBorder
-                },
-                contentDescription = if (isFavorite) {
-                    "즐겨찾기 삭제"
-                } else {
-                    "즐겨찾기 추가"
-                },
-                modifier = Modifier
-                    .padding(7.dp)
-                    .size(20.dp),
-                tint = if (isFavorite) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-        }
+        )
     }
 }
