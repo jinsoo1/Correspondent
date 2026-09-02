@@ -114,6 +114,10 @@ class CommuteMessageBuilder(
                 "${base.emoji()} 퇴근길 ${baseFeels}°까지 떨어져요, $action"
             }
 
+            // 아침 20~22°에 낮이 28° 위로 가는 날. "반팔이나 얇은 긴팔"의 긴팔 쪽은 낮에 후회한다.
+            nowLevel == ThermalLevel.WARM && dayMaxTemp >= HOT_DAY_MAX ->
+                "${nowLevel.emoji()} 지금은 ${nowLevel.feel()}, 낮엔 많이 더워요 — 반팔이 좋아요"
+
             else -> "${nowLevel.emoji()} ${nowLevel.feel()}, ${nowLevel.wear()}"
         }
     }
@@ -297,7 +301,8 @@ class CommuteMessageBuilder(
 
     /** 퇴근 알림용 — 이미 입은 옷을 어떻게 할지. 새 옷을 권하지 않는다. */
     private fun ThermalLevel.adjust(): String = when (this) {
-        ThermalLevel.VERY_HOT -> "겉옷은 가방에 넣으세요"
+        // 아침에 반팔을 권한 날이면 넣을 겉옷이 없다. 있어도 없어도 맞는 말로 둔다.
+        ThermalLevel.VERY_HOT -> "겉옷은 필요 없어요, 시원하게 나가세요"
         ThermalLevel.HOT -> "겉옷 없이 나가도 좋아요"
         ThermalLevel.WARM -> "겉옷 없이도 괜찮아요"
         ThermalLevel.MILD -> "얇은 겉옷 걸치고 나가세요"
@@ -376,5 +381,7 @@ class CommuteMessageBuilder(
         private const val MAX_TODAY_FORECAST_GAP_HOURS = 1
         // 이 시간대에 출발하면 '아침'이라고 불러도 자연스러운 범위.
         private val MORNING_HOURS = 4..11
+        // 낮 최고가 이 위면 '많이 더운 날'로 보고 아침 옷차림에서 긴팔 선택지를 뺀다(VERY_HOT 경계).
+        private const val HOT_DAY_MAX = 28
     }
 }

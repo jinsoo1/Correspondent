@@ -91,6 +91,39 @@ class CommuteMessageBuilderTest {
     }
 
     @Test
+    fun `아침부터 퇴근까지 많이 더운 날 퇴근 알림은 없는 겉옷을 전제하지 않는다`() {
+        // 아침에 반팔을 권했으니 "겉옷은 가방에 넣으세요"라고 하면 넣을 것이 없다.
+        val work = weather(temp = 31, max = 34)
+        val home = weather(temp = 30, max = 34, hourlyAt = mapOf(19 to 30))
+
+        val message = builder(eveningNow).evening(home, work, leaveWork, durationMinutes = 60)
+
+        assertTrue(message.expanded, message.expanded.contains("많이 더워요, 겉옷은 필요 없어요, 시원하게 나가세요"))
+        assertFalse(message.expanded.contains("가방"))
+    }
+
+    @Test
+    fun `아침은 따뜻하고 낮이 많이 더운 날은 긴팔을 선택지로 주지 않는다`() {
+        val home = weather(temp = 21, max = 31)
+        val work = weather(temp = 22, max = 31, hourlyAt = mapOf(18 to 25))
+
+        val message = builder(morningNow).morning(home, work, departure, leaveWork, durationMinutes = null)
+
+        assertTrue(message.expanded, message.expanded.contains("지금은 따뜻해요, 낮엔 많이 더워요 — 반팔이 좋아요"))
+        assertFalse(message.expanded.contains("긴팔"))
+    }
+
+    @Test
+    fun `아침이 따뜻하고 낮도 그 정도면 기존처럼 반팔이나 얇은 긴팔을 권한다`() {
+        val home = weather(temp = 21, max = 26)
+        val work = weather(temp = 22, max = 26, hourlyAt = mapOf(18 to 22))
+
+        val message = builder(morningNow).morning(home, work, departure, leaveWork, durationMinutes = null)
+
+        assertTrue(message.expanded, message.expanded.contains("따뜻해요, 반팔이나 얇은 긴팔이 좋아요"))
+    }
+
+    @Test
     fun `퇴근 알림은 어떤 기온에서도 새 옷을 권하는 표현을 쓰지 않는다`() {
         for (temp in -8..36) {
             val work = weather(temp = temp, max = temp + 3)
