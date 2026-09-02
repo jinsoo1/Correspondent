@@ -24,11 +24,7 @@ class GetTodayWeatherUseCase @Inject constructor(
 fun WeatherInfo.applySensitivity(
     sensitivity: TemperatureSensitivity
 ): WeatherInfo {
-    val sensitivityOffset = when (sensitivity) {
-        TemperatureSensitivity.COLD_SENSITIVE -> -2
-        TemperatureSensitivity.NORMAL -> 0
-        TemperatureSensitivity.HEAT_SENSITIVE -> 2
-    }
+    val sensitivityOffset = sensitivity.feelsLikeOffset
 
     // 기온·습도·바람을 융합한 체감온도(AT)에 사용자 민감도를 더하고,
     // 극단(폭염/강추위)은 절대 기준으로 보정한다.

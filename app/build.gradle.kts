@@ -147,4 +147,6 @@ dependencies {
     implementation(libs.google.ads)
 
     implementation(libs.kotlinx.serialization.json)
+
+    testImplementation(libs.junit)
 }
